@@ -580,3 +580,52 @@ class Interface(unittest.TestCase):
             self.assertEqual(w.direct.filter.plan[81], ("G4", "Undo", ""))
             w.connected({})
             self.assertIsNone(w.auto_routes)
+
+    def test_auto_boot_persistence_and_stop(self):
+        from unittest.mock import MagicMock
+        from queue import SimpleQueue
+
+        w = self.gkey_setup()
+        w.background_media.setChecked(False)
+        with (
+            patch("ui.runtime.ask", return_value=True) as consent,
+            patch("ui.runtime.win", create=True) as api,
+        ):
+            api.active_category.return_value = "Base"
+            api.DirectKeys.return_value.events = SimpleQueue()
+            w.auto_boot.click()
+            self.assertTrue(w.auto_routes)
+            self.assertEqual(consent.call_count, 1)
+            w.stop()
+            self.assertFalse(w.boot_pending)
+            second = Window(Store(w.store.path.parent))
+            try:
+                self.assertTrue(second.auto_boot.isChecked())
+                self.assertFalse(second.background_media.isChecked())
+                second.native = MagicMock(ids=[104])
+                second.boot_pending = True
+                second.resume_auto()
+                self.assertFalse(second.enabled)
+                second.connected({1: ("MI_00", "chosen", 1, 2, None)})
+                self.app.processEvents()
+                self.assertTrue(second.auto_routes)
+                self.assertEqual(consent.call_count, 1)
+                second.stop()
+                second.connected({})
+                second.connected({1: ("MI_00", "chosen", 1, 2, None)})
+                self.app.processEvents()
+                self.assertFalse(second.enabled)
+                second.auto_boot.click()
+                self.assertFalse(read(second.auto_file)["enabled"])
+            finally:
+                second.shutdown()
+                second.deleteLater()
+
+    def test_auto_boot_requires_emergency(self):
+        w = self.gkey_setup()
+        w.native.ids = []
+        w.auto_boot.setChecked(True)
+        w.boot_pending = True
+        w.resume_auto()
+        self.assertFalse(w.enabled)
+        self.assertIn("Emergency", w.auto_label.text())

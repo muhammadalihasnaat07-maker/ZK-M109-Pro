@@ -286,7 +286,10 @@ class NativeTests(unittest.TestCase):
                 from core.automatic import plans
 
                 worker.auto = (plans(cfg, direct_plan(cfg)), None)
-                with patch.object(self.win, "active_category", return_value="Media"):
+                with (
+                    patch.object(self.win, "foreground_info", return_value=("unknown.exe", "")),
+                    patch.object(self.win, "active_category", return_value="Media"),
+                ):
                     from threading import Event
 
                     def tap(scan, vk):

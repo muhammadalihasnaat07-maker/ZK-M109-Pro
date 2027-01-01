@@ -52,8 +52,8 @@ class VolumeTests(unittest.TestCase):
         for scan, action in [(80, "Volume up"), (81, "Volume down")]:
             out = [(scan, action)]
             self.assertEqual(self.tap(scan, 0), [])
-            self.assertEqual(v.update(359, 1, True), [])
-            self.assertEqual(v.update(360, 1, True), out)
+            self.assertEqual(v.update(509, 1, True), [])
+            self.assertEqual(v.update(510, 1, True), out)
             v.press(scan, 1, 500)
             self.assertEqual(v.update(900, 1, True), out)
             self.assertEqual(v.update(1019, 1, True), [])
@@ -77,8 +77,8 @@ class VolumeTests(unittest.TestCase):
     def test_double_and_mixed(self):
         self.assertEqual(self.tap(80, 0) + self.tap(80, 200), [])
         self.assertEqual(self.tap(81, 300), [(80, "Volume up")] * 2)
-        self.assertEqual(self.v.update(660, 1, True), [(81, "Volume down")])
-        self.assertEqual(self.tap(80, 700) + self.tap(80, 1100), [(80, "Volume up")])
+        self.assertEqual(self.v.update(810, 1, True), [(81, "Volume down")])
+        self.assertEqual(self.tap(80, 700) + self.tap(80, 1250), [(80, "Volume up")])
 
 
 class DocumentTests(unittest.TestCase):
@@ -96,3 +96,32 @@ class DocumentTests(unittest.TestCase):
         self.assertIsNone(d.step(2, True, 1600))
         d.step(2, True, 1800, 79)
         self.assertIsNone(d.step(2, False, 2200))
+
+
+class PlayerRoutes(unittest.IsolatedAsyncioTestCase):
+    def test_shortcuts(self):
+        from core.automatic import track_shortcut
+
+        for exe, title, pair in [
+            ("chrome.exe", "Clip - YouTube - Google Chrome", ["Shift+N", "Shift+P"]),
+            ("Spotify.exe", "", ["Ctrl+Right", "Ctrl+Left"]),
+            ("vlc.exe", "", ["N", "P"]),
+            ("wmplayer.exe", "", ["Ctrl+F", "Ctrl+B"]),
+            ("msedge.exe", "Other tab", [None, None]),
+        ]:
+            self.assertEqual([track_shortcut(exe, title, f) for f in [True, False]], pair)
+
+    async def test_session_skip(self):
+        from core.automatic import skip_session
+        from unittest.mock import MagicMock, AsyncMock
+
+        manager = MagicMock()
+        session = manager.get_current_session.return_value
+        session.try_skip_next_async = AsyncMock(return_value=True)
+        session.try_skip_previous_async = AsyncMock(return_value=True)
+        self.assertTrue(await skip_session(manager, True))
+        self.assertTrue(await skip_session(manager, False))
+        session.get_playback_info.return_value.controls.is_previous_enabled = False
+        self.assertFalse(await skip_session(manager, False))
+        session.try_skip_previous_async.assert_awaited_once()
+        session.try_skip_next_async.assert_awaited_once()

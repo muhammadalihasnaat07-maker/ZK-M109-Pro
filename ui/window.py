@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.12   /   Windows x64", "muted"),
+            label("v0.9.13   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -384,7 +384,17 @@ class Window(QMainWindow, Runtime):
     def profiles(self):
         self.auto_label = label("Off • The selected profile is your fallback.", "muted")
         self.background_media = QCheckBox("Use Media during background playback")
-        self.background_media.setChecked(True)
+        self.auto_boot = QCheckBox("Enable profile switching at startup")
+        self.auto_file = self.store.path.with_name("auto-switch.json")
+        try:
+            pref = read(self.auto_file)
+            check(type(pref) == dict)
+        except Exception:
+            pref = {}
+        self.background_media.setChecked(pref.get("background") is not False)
+        self.auto_boot.setChecked(pref.get("enabled") is True)
+        self.auto_boot.clicked.connect(self.set_auto_boot)
+        self.background_media.clicked.connect(self.save_auto_boot)
         self.auto_start = btn("Start auto switch", lambda: self.start_direct(automatic=True), True)
         self.names = QListWidget()
         self.names.setMinimumHeight(215)
@@ -395,10 +405,11 @@ class Window(QMainWindow, Runtime):
         return box(
             box(
                 row(label("Auto switch • G2 / G3 / G4", "sub"), None, self.auto_start),
-                "Triple tap    •    G3 next track    /    G4 previous track    •    Under 0.3 s between taps",
+                "Triple tap    •    G3 next track    /    G4 previous track    •    Under 0.45 s between taps",
                 "Media taps    •    Play/pause     /     Volume up     /     Volume down",
                 "Hold 0.4 s    •    G3 raises volume    /    G4 lowers volume    •    Release to stop",
                 "Documents    •    Copy (double press to paste)    /    Redo    /    Undo",
+                self.auto_boot,
                 self.background_media,
                 self.auto_label,
                 card=True,
@@ -795,7 +806,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.12", "sub"),
+                label("ZK-M109 Pro   /   0.9.13", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",

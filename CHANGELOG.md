@@ -1,3 +1,7 @@
+# 0.9.13 · Player controls and saved startup
+
+Added a startup checkbox, remembered background detection, player-specific shortcuts, Windows session skip requests and a 450 ms gap for media taps.
+
 # 0.9.12 · Document shortcuts
 
 G2 copies on one press and pastes on two. G3 redoes and G4 undoes.

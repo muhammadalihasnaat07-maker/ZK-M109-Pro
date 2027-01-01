@@ -59,7 +59,7 @@ class MediaVolume:
 
     delay = 400
     interval = 120
-    gap = 300
+    gap = 450
 
     def __init__(self):
         self.scan = None

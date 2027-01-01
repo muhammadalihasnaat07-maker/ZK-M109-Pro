@@ -13,6 +13,7 @@ class Runtime:
         self.handles = {}
         self.native = None
         self.direct = None
+        self.boot_pending = False
         self.auto_routes = None
         self.playback = None
         self.auto_timer = QTimer(self)
@@ -49,6 +50,9 @@ class Runtime:
             self.native.hotkeys(self.c["hotkeys"])
             self.state()
             self.startup.setChecked(win.startup())
+            if self.auto_boot.isChecked() and not self.store.error:
+                self.boot_pending = True
+                self.resume_auto()
         else:
             self.log("Windows APIs unavailable on this platform.")
 
@@ -82,7 +86,9 @@ class Runtime:
     def choose_device(self):
         g = self.devices.currentData()
         if self.device != g:
+            pending = self.boot_pending
             self.stop()
+            self.boot_pending = pending
             self.diag.reset()
             self.lightlog.clear()
             self.device = g
@@ -110,6 +116,54 @@ class Runtime:
             if g
             else "Offline editing   •   Hardware status unavailable"
         )
+
+        if self.boot_pending and self.device:
+            QTimer.singleShot(0, self, self.resume_auto)
+
+    def save_auto_boot(self):
+        write(
+            self.auto_file,
+            dict(enabled=self.auto_boot.isChecked(), background=self.background_media.isChecked()),
+        )
+
+    def set_auto_boot(self, checked):
+        if checked and not ask(
+            self,
+            "Start automatic G2–G4 switching now and on every app launch? Matching number pad keys on all keyboards will also be remapped. This checks the foreground app, browser tab title and optional playback status locally. Stop all pauses switching until you restart or enable it again.",
+        ):
+            self.auto_boot.setChecked(False)
+            return
+        try:
+            self.save_auto_boot()
+        except Exception:
+            self.auto_boot.setChecked(not checked)
+            raise
+        self.boot_pending = checked and not self.auto_routes
+        if self.boot_pending:
+            self.resume_auto()
+        elif not checked:
+            self.statusBar().showMessage(
+                "Automatic startup off • Stop all ends the current session.", 8000
+            )
+
+    def resume_auto(self):
+        if not self.boot_pending:
+            return
+        if not self.device:
+            self.auto_label.setText(
+                "Waiting for the mouse • Select a device if more than one is connected."
+            )
+            return
+        self.boot_pending = False
+        try:
+            self.ready()
+            self.start_direct(automatic=True, from_boot=True)
+        except Exception as e:
+            self.stop()
+            message = "Automatic switching could not start • " + str(e)
+            self.auto_label.setText(message)
+            self.log(message)
+            self.statusBar().showMessage(message)
 
     def scan(self):
         if self.native:
@@ -323,7 +377,7 @@ class Runtime:
         )
         self.modeinfo.setText(f"Auto • ON  /  {name}")
 
-    def start_direct(self, automatic=False):
+    def start_direct(self, automatic=False, from_boot=False):
         from core.direct import direct_plan
 
         check(self.device and self.native, "Connect and select the mouse first.")
@@ -364,7 +418,7 @@ class Runtime:
                     else ""
                 )
             )
-        if not ask(
+        if not (automatic and from_boot and self.auto_boot.isChecked()) and not ask(
             self,
             f"{heading}\n\n{description}\n\nThis also remaps the matching number pad keys on every keyboard in other apps, with Num Lock on or off. Dedicated navigation keys stay unchanged. Other mouse assignments are suspended.\n\nStop with {self.c['hotkeys'][3]} or Stop all.",
         ):
@@ -493,6 +547,9 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        if self.boot_pending:
+            self.boot_pending = False
+            self.auto_label.setText("Automatic startup paused for this session.")
         if self.auto_routes:
             self.auto_timer.stop()
             if self.playback:

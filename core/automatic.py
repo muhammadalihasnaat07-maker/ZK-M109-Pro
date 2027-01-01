@@ -112,8 +112,34 @@ class Playback:
     def __init__(self):
         self.stop = Event()
         self.unavailable = False
+        self.loop = None
         self.until = 0
         Thread(target=self.run, daemon=True).start()
+
+    def request_skip(self, forward, callback):
+        if not self.loop or self.unavailable or self.stop.is_set():
+            return False
+
+        async def run():
+            import asyncio
+
+            if self.stop.is_set():
+                return
+            try:
+                result = await asyncio.wait_for(skip_session(self.manager, forward), 1.5)
+            except asyncio.TimeoutError:
+                result = None
+            except Exception:
+                result = False
+            if not self.stop.is_set():
+                callback(result)
+
+        try:
+            loop = self.loop
+            loop.call_soon_threadsafe(lambda: loop.create_task(run()))
+            return True
+        except (RuntimeError, AttributeError):
+            return False
 
     def playing(self):
         return not self.unavailable and time.monotonic() < self.until
@@ -144,6 +170,8 @@ class Playback:
         )
 
         manager = await asyncio.wait_for(Manager.request_async(), 5)
+        self.manager = manager
+        self.loop = asyncio.get_running_loop()
         while not self.stop.is_set():
             active = False
             for session in manager.get_sessions():
@@ -156,3 +184,32 @@ class Playback:
             if active:
                 self.until = time.monotonic() + 6
             await asyncio.sleep(0.6)
+
+
+def track_shortcut(exe, title, forward):
+    name = exe.casefold().removesuffix(".exe")
+    title = title.casefold()
+    if name in BROWSERS and (
+        " - youtube" in title or title.startswith(("youtube - ", "youtube music"))
+    ):
+        return "Shift+N" if forward else "Shift+P"
+    return {
+        "spotify": ("Ctrl+Right", "Ctrl+Left"),
+        "vlc": ("N", "P"),
+        "wmplayer": ("Ctrl+F", "Ctrl+B"),
+    }.get(name, (None, None))[0 if forward else 1]
+
+
+async def skip_session(manager, forward):
+    """Return False only when a fallback command is safe to send."""
+    session = manager.get_current_session()
+    if not session:
+        return False
+    controls = session.get_playback_info().controls
+    if forward:
+        if not controls.is_next_enabled:
+            return False
+        return await session.try_skip_next_async()
+    if not controls.is_previous_enabled:
+        return False
+    return await session.try_skip_previous_async()

@@ -420,8 +420,8 @@ def settings(vals=None):
     spi(33, int(l))
 
 
-def active_category(playing):
-    from .automatic import category, BROWSERS
+def foreground_info():
+    from .automatic import BROWSERS
 
     U.GetForegroundWindow.restype = P
     hwnd = U.GetForegroundWindow()
@@ -432,12 +432,12 @@ def active_category(playing):
     kernel.OpenProcess.restype = P
     handle = kernel.OpenProcess(0x1000, False, pid.value)
     if not handle:
-        return "Base"
+        return ("", "")
     try:
         path = C.create_unicode_buffer(32768)
         size = I(len(path))
         if not kernel.QueryFullProcessImageNameW(P(handle), 0, path, ref(size)):
-            return "Base"
+            return ("", "")
         exe = path.value.split(chr(92))[-1].casefold()
     finally:
         kernel.CloseHandle(P(handle))
@@ -446,7 +446,16 @@ def active_category(playing):
         buf = C.create_unicode_buffer(1024)
         U.GetWindowTextW(P(hwnd), buf, len(buf))
         title = buf.value
-    return category(exe, title, playing)
+    return exe, title
+
+
+def active_category(playing):
+    from .automatic import category
+
+    info = foreground_info()
+    if info is None:
+        return None
+    return category(*info, playing) if info[0] else "Base"
 
 
 class DirectKeys:
@@ -487,10 +496,48 @@ class DirectKeys:
         dispatch, release = 0x8001, 0x8002
         U.SetTimer.restype = C.c_size_t
 
+        def send_track(key, action):
+            from .automatic import track_shortcut
+
+            hwnd = U.GetForegroundWindow()
+            info = foreground_info()
+            shortcut = track_shortcut(*info, action == "Next track") if info else None
+
+            def report(text):
+                self.events.put((key, f"Media • G{key-77} • {action} • {text}"))
+
+            def finish(result):
+                if self.done.is_set():
+                    return
+                if result is True:
+                    report("Windows session accepted")
+                elif result is None:
+                    report("Session timed out")
+                elif hwnd == U.GetForegroundWindow():
+                    try:
+                        perform(action, "", output)
+                        report("Windows media key sent")
+                    except OSError:
+                        report("Media key blocked")
+                else:
+                    report("Focus changed")
+
+            if shortcut:
+                if hwnd == U.GetForegroundWindow() and not self.done.is_set():
+                    perform("Shortcut", shortcut, output)
+                    report(shortcut + " sent")
+                return
+            _, playback = self.auto
+            if not playback or not playback.request_skip(action == "Next track", finish):
+                finish(False)
+
         def send_media(actions):
             for key, action in actions:
                 if self.done.is_set():
                     break
+                if action in ("Next track", "Previous track"):
+                    send_track(key, action)
+                    continue
                 perform(action, "", output)
                 self.events.put((key, f"Media • G{key-77} • sent {action}"))
 

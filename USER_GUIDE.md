@@ -1,5 +1,13 @@
 # Operating guide
 
+## Remember automatic switching
+
+Check **Profiles → Enable profile switching at startup** and confirm once. This starts auto switching now and each time the app launches with a selected mouse and available emergency stop. If the mouse is missing, the app waits for it. Stop all cancels the current session, including a pending start. Uncheck the box to prevent future automatic starts. Windows sign-in startup is a separate setting. The startup and background playback preferences live in auto-switch.json next to config.json.
+
+## Track navigation
+
+Keep the player focused outside search or comment fields. Triple-tap G3 or G4. The app uses Shift+N/P for recognized YouTube tabs, Ctrl+Right/Left for Spotify desktop, N/P for VLC and Ctrl+F/B for classic Windows Media Player. For other players and background playback, it requests a skip from the Windows media session when available, with the standard media key as fallback. Diagnostics shows the command sent. A player can ignore a shortcut or have no previous or next item.
+
 ## Auto switch for G2, G3 and G4
 
 Exit the previous version from its tray icon. Extract into a fresh folder and open run.bat. Internet is needed for initial setup. Select a fallback profile in the top bar. Original leaves the buttons unchanged outside recognized contexts. Choose **Profiles → Start auto switch** and confirm. Leave the app running. The sidebar shows the last effective layout. The top selector remains the fallback.
@@ -12,7 +20,7 @@ Exit the previous version from its tray icon. Extract into a fresh folder and op
 
 **Documents** — Press G2 once and wait about 0.3 seconds for Copy before changing selection or window. Press G2 twice within 0.3 seconds for Paste only. Switching windows cancels a pending copy.
 
-**Media only** — Tap G3 to raise the volume once or G4 to lower it once. Hold G3 to raise the volume continuously or G4 to lower it. Repeating starts after 0.4 seconds and continues every 0.12 seconds until release. Triple-tap G3 for Next track or G4 for Previous track. Leave less than 0.3 seconds between release and the next press. Single and double taps take effect about 0.3 seconds after the last release. Triple taps skip without changing volume. The player must support Windows track commands for music or video playlists. This also affects the matching keypad keys.
+**Media only** — Tap G3 to raise the volume once or G4 to lower it once. Hold G3 to raise the volume continuously or G4 to lower it. Repeating starts after 0.4 seconds and continues every 0.12 seconds until release. Triple-tap G3 for Next track or G4 for Previous track. Leave less than 0.45 seconds between release and the next press. Single and double taps take effect about 0.45 seconds after the last release. Triple taps skip without changing volume. A playlist or queue with another item is needed. YouTube Previous usually needs a playlist. Some players restart the current song on Previous. This also affects the matching keypad keys.
 
 Documents take priority over background playback. Uncheck **Use Media during background playback** before starting to use only foreground detection. Windows media sessions are checked locally. Players must publish playback status for background detection. After a pause you have about six seconds to resume before fallback, unless the media window remains active. Playback controls target Windows' media session. Browser matching uses common title strings including YouTube and Google Docs, so custom or localized titles may be missed or misclassified. Window titles are never saved. The app checks focus about every 200 ms.
 
