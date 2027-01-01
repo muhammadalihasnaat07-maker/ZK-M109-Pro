@@ -171,6 +171,7 @@ class Native(QAbstractNativeEventFilter):
         self.hooks = []
         self.callbacks = []
         self.ids = []
+        self.gkeys = {}
         self.scan = QTimer(app)
         self.scan.setSingleShot(True)
         self.scan.timeout.connect(self.refresh)
@@ -219,12 +220,38 @@ class Native(QAbstractNativeEventFilter):
                 self.app.log("Shortcut unavailable • " + s)
         return 104 in self.ids
 
+    def register_gkeys(self, routes):
+        self.clear_gkeys()
+        check(not self.gkeys, "Exit this app from the tray to release old hotkeys.")
+        try:
+            for vk, route in routes.items():
+                ident = 200 + vk
+                if not U.RegisterHotKey(self.hwnd, ident, 0x4000, vk):
+                    raise ValueError(
+                        f"Windows could not reserve {route[0]}. Close other remappers or use keypad only with Num Lock on."
+                    )
+                self.gkeys[ident] = route
+        except Exception:
+            self.clear_gkeys()
+            raise
+
+    def clear_gkeys(self):
+        for ident in list(self.gkeys):
+            if not U.UnregisterHotKey(self.hwnd, ident):
+                self.app.log("Could not release a G-key hotkey. Exit this app from the tray.")
+            else:
+                del self.gkeys[ident]
+
     def nativeEventFilter(self, kind, ptr):
         msg = W.MSG.from_address(int(ptr))
         try:
             if msg.hWnd == self.hwnd.value:
                 if msg.message == 0x312 and msg.wParam in self.ids:
                     self.app.hot(msg.wParam - 101)
+                    return True, 0
+                if msg.message == 0x312 and msg.wParam in self.gkeys:
+                    if msg.lParam >> 16 == msg.wParam - 200:
+                        self.app.gkey_pressed(*self.gkeys[msg.wParam])
                     return True, 0
                 if msg.message in (0xFE, 0x219):
                     if msg.message == 0xFE and msg.wParam == 2 and msg.lParam in self.handles:
@@ -327,6 +354,7 @@ class Native(QAbstractNativeEventFilter):
             self.hooks.append(h)
 
     def close(self):
+        self.clear_gkeys()
         self.listen(False)
         self.hotkeys([])
         for page, usage in self.regs:

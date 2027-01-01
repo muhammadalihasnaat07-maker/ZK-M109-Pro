@@ -436,3 +436,72 @@ class Interface(unittest.TestCase):
         self.assertFalse(w.enabled)
         self.assertNotIn(104, w.native.ids)
         self.assertEqual(w.c["hotkeys"][3], "Ctrl+Alt+K")
+
+    def gkey_setup(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.connected({1: ("MI_00", "chosen", 1, 2, None)})
+        w.native = MagicMock(ids=[104])
+        return w
+
+    def test_gkey_test_no_profile_change(self):
+        w = self.gkey_setup()
+        saved = deepcopy(w.c)
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+        ):
+            w.start_gkeys(True)
+            api.app_foreground.return_value = False
+            routes = w.native.register_gkeys.call_args.args[0]
+            self.assertEqual(set(routes), {97, 98, 99})
+            for vk in routes:
+                w.gkey_pressed(*routes[vk])
+            self.assertEqual(
+                [c.args[1] for c in api.output.call_args_list],
+                ["VK81", "VK81", "VK69", "VK69", "VK82", "VK82"],
+            )
+            self.assertIn("sent R", w.diag.last_action.text())
+            w.hot(3)
+            w.native.clear_gkeys.assert_called_once()
+            w.gkey_pressed(*routes[97])
+            self.assertEqual(api.output.call_count, 6)
+            self.assertFalse(w.enabled)
+            self.assertEqual(w.c, saved)
+
+    def test_gkey_decline_and_send_error(self):
+        w = self.gkey_setup()
+        w.activate("Productivity")
+        w.diag.navigation.setChecked(True)
+        with patch("ui.runtime.ask", return_value=False):
+            w.start_gkeys()
+        w.native.register_gkeys.assert_not_called()
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+        ):
+            w.start_gkeys()
+            route = w.native.register_gkeys.call_args.args[0][40]
+            self.assertEqual(route, ("Down", "G3", "Paste", ""))
+            api.app_foreground.return_value = True
+            w.gkey_pressed(*route)
+            api.output.assert_not_called()
+            api.app_foreground.return_value = False
+            api.output.side_effect = OSError()
+            w.gkey_pressed(*route)
+            self.assertIn("failed", w.diag.last_action.text())
+            self.assertFalse(w.enabled)
+            w.native.clear_gkeys.assert_called_once()
+
+    def test_unconfirmed_raw_signal(self):
+        w = self.gkey_setup()
+        with patch("ui.runtime.ask", return_value=True):
+            w.start_gkeys(True)
+        w.observe("Pad2", True, "SC 050 VK 28")
+        QTest.qWait(260)
+        self.assertIn("No matching interception", w.diag.last_action.text())
+        w.observe("Pad3", True, "SC 051 VK 22")
+        w.stop()
+        QTest.qWait(260)
+        self.assertIn("stopped", w.diag.last_action.text())

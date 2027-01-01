@@ -12,6 +12,7 @@ class Runtime:
         self.skip_mouse = set()
         self.handles = {}
         self.native = None
+        self.gkey_mode = None
         self.shared = False
         self.tab_consent = False
         self.enabled = False
@@ -20,6 +21,7 @@ class Runtime:
         self.queue = []
         self.key_test = None
         self.key_test_down = set()
+        self.interceptions = {}
         self.last_key_route = {}
         self.held = {}
         self.player = Player(lambda k, v: win.output(k, v))
@@ -110,6 +112,7 @@ class Runtime:
         try:
             self.ready()
             check(not self.studio.rec, "Finish recording first")
+            check(not self.gkey_mode, "Stop Windows G-keys first.")
             self.native.listen(True)
             self.native.listen(self.enabled)
             result += "Hook installation succeeded. Verify suppression manually in a blank document. All keyboards and mice share the hooks."
@@ -146,8 +149,13 @@ class Runtime:
                 self.diag.last_action.setText(
                     f"{b or s} • Remapping OFF. Use Apply and enable in Button Assignment."
                 )
+            elif self.gkey_mode:
+                if s in self.watched_pads:
+                    self.check_route(s)
             elif b and not self.gesture.p.get(b) and not list(self.gesture.pairs(b)):
                 self.diag.last_action.setText(f"{b} • No active assignment. Windows receives {s}.")
+            elif b:
+                self.check_route(s)
         if b and (self.mouse.isVisible() or self.mapmouse.isVisible()):
             for m in (self.mouse, self.mapmouse):
                 if down:
@@ -157,6 +165,23 @@ class Runtime:
                 m.display(self.c)
             if down:
                 self.restore_timer.start(220)
+
+    def check_route(self, signal):
+        # Raw Input and hook/hotkey messages can arrive in either order.
+        session = self.interceptions
+        t = now()
+
+        def verify():
+            if (
+                self.enabled
+                and self.interceptions is session
+                and session.get(signal, -1000) < t - 150
+            ):
+                msg = f"{signal} seen • No matching interception confirmed. Test Q/E/R in Notepad."
+                self.diag.last_action.setText(msg)
+                self.diag.line(msg)
+
+        QTimer.singleShot(200, self, verify)
 
     def unflash(self):
         for m in (self.mouse, self.mapmouse):
@@ -214,7 +239,7 @@ class Runtime:
                     self.key_test.intercepted.add(s)
                 return True
             return False
-        if not self.enabled or not s:
+        if not self.enabled or self.gkey_mode or not s:
             return False
         b = self.physical(s)
         if not b:
@@ -228,6 +253,7 @@ class Runtime:
         used = self.gesture.event(b, down, t)
         if used:
             if down and s in G3_INPUTS:
+                self.interceptions[s] = t
                 self.last_key_route[b] = s
             if s.startswith("Scroll"):
                 self.gesture.event(b, False, t)
@@ -267,6 +293,66 @@ class Runtime:
             win.output(op + " down", arg)
             self.held.setdefault(b, []).append((op + " up", arg))
 
+    def start_gkeys(self, test=False):
+        check(self.device and self.native, "Connect and select the mouse first.")
+        check(
+            not self.studio.rec and self.key_test is None and self.diag.g3_capture is None,
+            "Finish recording or calibration first.",
+        )
+        self.stop()
+        if 104 not in self.native.ids and not self.fix_emergency():
+            return
+        self.ready()
+        routes = gkey_plan(self.c, self.diag.navigation.isChecked(), test)
+        description = "\n".join(
+            f"{name}   →   {b}   /   {v if k=='Shortcut' else k}"
+            for name, b, k, v in routes.values()
+        )
+        if not ask(
+            self,
+            ("Temporary Q/E/R test" if test else self.c["active"])
+            + "\n\n"
+            + description
+            + "\n\nReserve these unmodified keys on ALL keyboards, including any listed navigation keys? They will be blocked even inside this app. Actions run only in other apps. Other mouse assignments are suspended.\n\nStop with "
+            + self.c["hotkeys"][3]
+            + " or Stop all.",
+        ):
+            return
+        self.ready()
+        check(self.device, "Mouse disconnected.")
+        self.watched_pads = {name: b for name, b, _, _ in routes.values() if name in PAD_NAV}
+        self.native.register_gkeys(routes)
+        self.gkey_mode = "Q/E/R test" if test else "Windows G-keys"
+        self.gkey_count = 0
+        self.enabled = True
+        self.state()
+        self.diag.last_action.setText(
+            "Waiting for a Windows hotkey • Click in Notepad and press a G-key."
+        )
+
+    def gkey_pressed(self, name, b, k, v):
+        if not self.gkey_mode or not self.enabled:
+            return
+        for signal, button in self.watched_pads.items():
+            if b == button:
+                self.interceptions[signal] = now()
+        if win.app_foreground():
+            self.diag.last_action.setText(
+                f"{name} received • Click inside another app to send the action."
+            )
+            return
+        self.gkey_count += 1
+        try:
+            if k != "Disable":
+                perform(k, v, win.output)
+            result = "blocked" if k == "Disable" else "sent " + (v if k == "Shortcut" else k)
+        except Exception:
+            self.stop()
+            result = "send failed • stopped. Test in normal, non-admin Notepad."
+        message = f"#{self.gkey_count}   {name} received   /   {b}   •   {result}"
+        self.diag.last_action.setText(message)
+        self.diag.line(message)
+
     def toggle(self):
         if self.enabled:
             self.stop()
@@ -299,10 +385,15 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        if self.gkey_mode:
+            self.gkey_mode = None
+            self.native.clear_gkeys()
+            self.diag.last_action.setText("Windows G-keys stopped.")
         self.tab_consent = False
         self.enabled = False
         if self.key_test is not None:
             self.key_test.reject()
+        self.interceptions = {}
         self.last_key_route.clear()
         self.queue.clear()
         self.gesture = None
@@ -323,9 +414,10 @@ class Runtime:
                 ("Emergency • " if registered else "Unavailable • ") + self.c["hotkeys"][3]
             )
             self.stopkey.setStyleSheet("color:#22C55E" if registered else "color:#F59E0B")
+        self.diag.navigation.setEnabled(not self.gkey_mode)
         self.togglebtn.setText("Disable remapping" if self.enabled else "Enable remapping")
         self.modeinfo.setText(
-            ("Shared Input" if self.shared else "Mouse Only")
+            (self.gkey_mode or ("Shared Input" if self.shared else "Mouse Only"))
             + ("   •   ON" if self.enabled else "   •   OFF")
             + ("  /  Tab shared" if self.tab_consent else "")
         )
@@ -333,6 +425,7 @@ class Runtime:
     def play(self, b, m, t):
         self.ready()
         check(not self.studio.rec, "Finish recording first.")
+        check(not self.gkey_mode, "Stop Windows G-keys before macro playback.")
         self.player.start(b, m, t)
         self.clock.start()
 

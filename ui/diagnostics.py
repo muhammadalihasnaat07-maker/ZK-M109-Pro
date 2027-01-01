@@ -97,6 +97,7 @@ class Diagnostics(QFrame):
         self.view.setReadOnly(True)
         self.view.setMaximumBlockCount(500)
         self.view.setMinimumHeight(170)
+        self.navigation = QCheckBox("Include navigation keys (Num Lock off)")
         self.freeze = QCheckBox("Pause display")
         self.seconds = spin(1, 120, 10)
         self.result = label("Count left presses during a timed test.")
@@ -127,6 +128,11 @@ class Diagnostics(QFrame):
                     card=True,
                 ),
                 box(
+                    row(
+                        self.navigation,
+                        btn("Test Q/E/R", lambda: app.start_gkeys(True)),
+                        btn("Start Windows G-keys", app.start_gkeys, True),
+                    ),
                     row(
                         label("Live input", "sub"),
                         self.filter,
@@ -336,6 +342,7 @@ class Diagnostics(QFrame):
             )
 
     def check_keys(self):
+        check(not self.app.gkey_mode, "Use Notepad for Windows G-keys or stop first.")
         app = self.app
         check(app.device, "Select the connected mouse first.")
         check(

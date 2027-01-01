@@ -217,3 +217,46 @@ def perform(k, v, out):
                 out("Mouse up", b)
     else:
         out(k, v)
+
+
+# RegisterHotKey matches a virtual key across keyboards, including E0 keys.
+PAD_NAV = {
+    "Pad1": (35, "End"),
+    "Pad2": (40, "Down"),
+    "Pad3": (34, "Page Down"),
+    "Pad4": (37, "Left"),
+}
+
+
+def gkey_plan(config, navigation, test=False):
+    profile = config["profiles"][config["active"]]
+    routes = {}
+    for b, letter in zip(SIDE_KEYS, "QER"):
+        bindings = {"Single": ["Shortcut", letter]} if test else profile.get(b, {})
+        if not bindings:
+            continue
+        check(
+            set(bindings) == {"Single"},
+            f"{b} needs only a Single assignment in Windows G-key mode.",
+        )
+        signal = "Pad" + str(SIDE_KEYS.index(b) + 1) if test else config["signals"].get(b)
+        check(signal in PAD_NAV, f"Use Set up G2–G4 first. {b} needs a keypad signal.")
+        kind, value = bindings["Single"]
+        check(
+            kind in PRESETS or kind in CLICKS or kind in ("Double click", "Disable", "Shortcut"),
+            f"{b} needs a shortcut, preset, mouse action or Disable in Windows G-key mode.",
+        )
+        routes[KEYS[signal]] = (signal, b, kind, value)
+        if navigation:
+            vk, name = PAD_NAV[signal]
+            routes[vk] = (name, b, kind, value)
+    check(routes, "Assign a Single action to G2, G3 or G4 first.")
+    for _, b, k, v in routes.values():
+        if k in PRESETS or k == "Shortcut":
+            keys = chord(PRESETS.get(k, v))
+            check(
+                not set(keys).intersection(routes)
+                and all(keys != chord(h) for h in config["hotkeys"]),
+                f"{b} would trigger another registered shortcut. Choose a different action.",
+            )
+    return routes

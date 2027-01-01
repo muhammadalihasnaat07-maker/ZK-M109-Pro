@@ -1,3 +1,7 @@
+# 0.9.6 · Windows G-keys
+
+Added a separate opt-in Windows hotkey mode for keypad signals, a temporary Q/E/R test, received and sent status, and a warning for unmatched raw presses.
+
 # 0.9.5 · Emergency shortcut recovery
 
 New profiles created in a fresh installation default to Ctrl+Alt+K. Existing settings retain their saved shortcut. If Windows rejects it, Enable remapping offers an available alternative for confirmation. An existing unrelated shortcut conflict no longer blocks emergency shortcut repair. Remapping still requires a registered stop shortcut.

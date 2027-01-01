@@ -1,5 +1,16 @@
 # Troubleshooting
 
+## If G2–G4 still move the selection
+
+Exit the previous version from the system tray. Extract to a new folder and open run.bat. Open a blank document in normal Windows Notepad. Explorer can move the selection even when a letter is sent.
+
+1. In Diagnostics, keep Num Lock on for keypad-only testing. With Num Lock off, select **Include navigation keys**. This also reserves the listed dedicated keyboard keys, typically End, Down and Page Down. Every connected keyboard is affected, including inside this utility. Only proceed if you accept this.
+2. Click **Test Q/E/R**. Review the keys and emergency shortcut, then confirm. Click in Notepad. Press G2, G3 and G4 once each without modifiers. Expect qer on an English layout with Caps Lock off. This test assumes Pad1, Pad2 and Pad3 and leaves saved settings unchanged.
+3. Inspect Diagnostics before pressing **Stop all**. A received event and sent action mean Windows accepted the simulated input. Check the document to confirm the result. If the order differs, stop and run **Set up G2–G4**. If a key fails, record its SC and VK, the last action message and what appeared in Notepad.
+4. Stop the test. Select the desired profile, save Single actions with **Apply assignment**, then choose **Diagnostics → Start Windows G-keys**. Review the mapping. The regular Enable remapping button uses the original hook mode.
+
+Windows G-keys uses RegisterHotKey for unmodified presses. Only G2–G4 Single shortcuts, presets, mouse actions and Disable run here. Other buttons retain their normal behavior. Use regular Shared Input for macros and advanced triggers. Changing profile or saving settings ends the Windows G-keys session. Stop all or the displayed emergency shortcut releases the keys. If unregistering fails, exit from the tray.
+
 **Emergency stop unavailable** — click Enable remapping to retry the current shortcut. If Windows still rejects it, review the offered alternative and confirm to save it. The sidebar displays the registered shortcut. Settings → Find emergency shortcut also offers this repair. If all suggestions conflict, enter a unique combination in Emergency and save. Existing working shortcuts are retained.
 
 **Input behaves unexpectedly** — press Ctrl+Alt+K or your configured emergency chord. Use Stop all, select Original and exit through the tray. Release and tap any stuck modifier. Restart disarmed. If the window is unreachable, use Windows Task Manager to end ZK-M109-Pro.exe or the specific source process. Forced termination skips cleanup.

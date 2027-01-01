@@ -175,3 +175,49 @@ class NativeTests(unittest.TestCase):
             self.win.Native.emergency_candidate(self.native, self.win.defaults()["hotkeys"])
         )
         self.u.UnregisterHotKey.assert_not_called()
+
+    def gkey_fixture(self):
+        n = self.native
+        n.hwnd = C.c_void_p(456)
+        n.ids = [104]
+        n.gkeys = {}
+        n.clear_gkeys = lambda: self.win.Native.clear_gkeys(n)
+        c = self.win.defaults()
+        c["active"] = "Gaming"
+        return n, self.win.gkey_plan(c, True)
+
+    def test_windows_gkeys_both_numlock_states(self):
+        n, routes = self.gkey_fixture()
+        self.assertEqual(set(routes), {97, 98, 99, 35, 40, 34})
+        self.win.Native.register_gkeys(n, routes)
+        for vk, letter in zip((35, 40, 34, 97, 98, 99), "QERQER"):
+            self.u.RegisterHotKey.assert_any_call(n.hwnd, 200 + vk, 0x4000, vk)
+            m = self.win.W.MSG()
+            m.hWnd = n.hwnd.value
+            m.message = 0x312
+            m.wParam = 200 + vk
+            m.lParam = vk << 16
+            self.assertTrue(self.win.Native.nativeEventFilter(n, None, C.addressof(m))[0])
+            self.assertEqual(self.app.gkey_pressed.call_args.args[-1], letter)
+        n.clear_gkeys()
+        self.assertFalse(self.win.Native.nativeEventFilter(n, None, C.addressof(m))[0])
+        self.assertEqual(self.app.gkey_pressed.call_count, 6)
+        self.assertEqual(n.ids, [104])
+
+    def test_gkey_partial_reservation_rollback(self):
+        n, routes = self.gkey_fixture()
+        self.u.RegisterHotKey.side_effect = [1, 1, 1, 0]
+        with self.assertRaisesRegex(ValueError, "Down"):
+            self.win.Native.register_gkeys(n, routes)
+        self.assertFalse(n.gkeys)
+        self.assertEqual(self.u.UnregisterHotKey.call_count, 3)
+
+    def test_gkey_calibration_and_loop_guard(self):
+        c = self.win.defaults()
+        c["active"] = "Gaming"
+        c["signals"].update(G2="Pad3", G4="Pad1")
+        self.assertEqual(self.win.gkey_plan(c, False)[97][-1], "R")
+        for value in ("Pad3", "Down", "Ctrl+Alt+K"):
+            c["profiles"]["Gaming"]["G2"]["Single"] = ["Shortcut", value]
+            with self.assertRaises(ValueError):
+                self.win.gkey_plan(c, True)

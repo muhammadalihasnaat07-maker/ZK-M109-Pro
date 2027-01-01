@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.5   /   Windows x64", "muted"),
+            label("v0.9.6   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -325,8 +325,18 @@ class Window(QMainWindow, Runtime):
                     t == "Single" and not b.startswith("Scroll"), "Use Single on a physical button"
                 )
             p.setdefault(b, {})[t] = [k, v]
-        resume = self.enabled and any(m and key in c["signals"] for key, m in p.items())
+        was_gkeys = self.gkey_mode
+        resume = (
+            self.enabled
+            and not self.gkey_mode
+            and any(m and key in c["signals"] for key, m in p.items())
+        )
         self.commit(c)
+        if was_gkeys:
+            self.statusBar().showMessage("Saved • Restart Windows G-keys in Diagnostics", 9000)
+            if enable:
+                self.start_gkeys()
+            return
         if resume:
             self.toggle()
         elif enable and k != "Original":
@@ -488,8 +498,10 @@ class Window(QMainWindow, Runtime):
     def activate(self, n):
         c = deepcopy(self.c)
         c["active"] = n
-        resume = self.enabled and any(
-            m and key in c["signals"] for key, m in c["profiles"][n].items()
+        resume = (
+            self.enabled
+            and not self.gkey_mode
+            and any(m and key in c["signals"] for key, m in c["profiles"][n].items())
         )
         self.commit(c)
         if resume:
@@ -748,7 +760,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.5", "sub"),
+                label("ZK-M109 Pro   /   0.9.6", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
