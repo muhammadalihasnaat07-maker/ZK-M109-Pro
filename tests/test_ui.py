@@ -647,3 +647,25 @@ class Interface(unittest.TestCase):
         self.assertEqual(w.c["profiles"]["Gaming"]["G2"]["Single"], ["Shortcut", "Ctrl+R"])
         self.assertIn("examplegame.exe", read(w.auto_file)["games"])
         self.assertIn("Ctrl+R", w.game_summary.text())
+
+    def test_close_preserves_auto_session(self):
+        from queue import SimpleQueue
+        w = self.gkey_setup()
+        w.background_media.setChecked(False)
+        w.c["tray"] = False
+        with patch("ui.runtime.ask", return_value=True), patch("ui.runtime.win", create=True) as api:
+            api.active_category.return_value = "Media"
+            api.DirectKeys.return_value.events = SimpleQueue()
+            w.auto_start.click()
+            w.tray.show()
+            w.close()
+            self.app.processEvents()
+            self.assertFalse(w.isVisible())
+            self.assertTrue(w.tray.isVisible())
+            self.assertTrue(w.enabled and w.auto_timer.isActive())
+            api.active_category.return_value = "Documents"
+            w.refresh_auto()
+            self.assertEqual(w.auto_group, "Documents")
+            w.reveal()
+            self.assertTrue(w.isVisible())
+            api.DirectKeys.return_value.close.assert_not_called()

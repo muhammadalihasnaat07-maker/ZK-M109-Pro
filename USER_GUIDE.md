@@ -1,5 +1,9 @@
 # Operating guide
 
+## Close to tray
+
+Click X or use Close window on the taskbar to hide the main window. Remapping and automatic switching keep running. Click the tray icon to restore the window. Right-click it and choose Exit to quit. If the tray is unavailable, closing exits the app.
+
 ## Gaming and tray startup
 
 In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch uses Single bindings only.

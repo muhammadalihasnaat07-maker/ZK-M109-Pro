@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.15   /   Windows x64", "muted"),
+            label("v0.9.16   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -90,6 +90,7 @@ class Window(QMainWindow, Runtime):
             sc.setWidgetResizable(True)
             sc.setWidget(page)
             self.stack.addWidget(sc)
+        self.exiting = False
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.menu = QMenu(self)
         self.tray.setContextMenu(self.menu)
@@ -741,7 +742,7 @@ class Window(QMainWindow, Runtime):
             QCheckBox(s)
             for s in [
                 "Light theme",
-                "Minimize and close to tray",
+                "Also hide in tray when minimized",
                 "Action notifications",
                 "Start with Windows • Open in system tray",
             ]
@@ -919,7 +920,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.15", "sub"),
+                label("ZK-M109 Pro   /   0.9.16", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
@@ -1021,7 +1022,7 @@ class Window(QMainWindow, Runtime):
         sub = self.menu.addMenu("Profiles")
         for n in c["profiles"]:
             sub.addAction(n, lambda checked=False, n=n: self.activate(n))
-        self.menu.addAction("Exit", QApplication.quit)
+        self.menu.addAction("Exit", self.exit_app)
 
     def wizard(self):
         d = QDialog(self)
@@ -1040,13 +1041,17 @@ class Window(QMainWindow, Runtime):
             self.activate(w.currentText())
             self.go(6)
 
+    def exit_app(self):
+        self.exiting = True
+        QApplication.quit()
+
     def closeEvent(self, e):
         self.studio.finish(False)
-        if self.c["tray"] and self.tray.isVisible():
+        if not self.exiting and self.tray.isVisible():
             e.ignore()
             self.hide()
         else:
-            QApplication.quit()
+            super().closeEvent(e)
 
     def changeEvent(self, e):
         super().changeEvent(e)

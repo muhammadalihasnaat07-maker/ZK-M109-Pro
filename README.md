@@ -1,4 +1,8 @@
-# ZK-M109 Pro · 0.9.15
+# ZK-M109 Pro · 0.9.16
+
+## Close to tray
+
+Click X or use Close window on the taskbar to hide the main window. Remapping and automatic switching keep running. Click the tray icon to restore the window. Right-click it and choose Exit to quit. If the tray is unavailable, closing exits the app.
 
 ## Gaming and tray startup
 
