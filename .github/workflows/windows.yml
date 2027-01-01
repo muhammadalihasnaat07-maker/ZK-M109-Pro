@@ -1,0 +1,32 @@
+name: Windows x64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python: ['3.12', '3.14']
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: x64
+      - name: Prepare Python
+        run: python -m venv .venv
+      - name: Check Inno Setup
+        run: |
+          if (!(Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup -y --no-progress }
+      - name: Test and package
+        shell: cmd
+        run: call build_installer.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64-${{ matrix.python }}
+          path: |
+            dist/ZK-M109-Pro-Portable.zip
+            dist/ZK-M109-Pro-Setup.exe
+          if-no-files-found: error

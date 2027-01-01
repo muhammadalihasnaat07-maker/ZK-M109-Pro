@@ -1,0 +1,342 @@
+from .widgets import *
+from core.engine import *
+import sys, webbrowser
+
+if sys.platform == "win32":
+    from core import windows as win
+
+
+class Runtime:
+    def initialize(self):
+        self.device = None
+        self.skip_mouse = set()
+        self.handles = {}
+        self.native = None
+        self.shared = False
+        self.enabled = False
+        self.gesture = None
+        self.temporary = None
+        self.queue = []
+        self.held = {}
+        self.player = Player(lambda k, v: win.output(k, v))
+        self.clock = QTimer(self)
+        self.clock.setTimerType(Qt.PreciseTimer)
+        self.clock.setInterval(6)
+        self.clock.timeout.connect(self.tick)
+        self.restore_timer = QTimer(self)
+        self.restore_timer.setSingleShot(True)
+        self.restore_timer.timeout.connect(self.unflash)
+
+    def attach(self):
+        if sys.platform == "win32":
+            self.native = win.Native(self)
+            QApplication.instance().installNativeEventFilter(self.native)
+            self.native.hotkeys(self.c["hotkeys"])
+            self.startup.setChecked(win.startup())
+        else:
+            self.log("Windows APIs unavailable on this platform.")
+
+    def ready(self):
+        check(
+            self.native and 104 in self.native.ids,
+            "Windows and a registered emergency shortcut are required.",
+        )
+        return True
+
+    def connected(self, handles):
+        if self.handles != handles and self.device:
+            self.stop()
+        self.handles = handles
+        groups = list(dict.fromkeys(v[1] for v in handles.values() if v[2:4] == (1, 2)))
+        last = self.device
+        self.devices.blockSignals(True)
+        self.devices.clear()
+        for i, g in enumerate(groups):
+            self.devices.addItem("ZK-M109   /   " + str(i + 1), g)
+        self.devices.setPlaceholderText("Select device" if groups else "No device found")
+        if last in groups:
+            self.devices.setCurrentIndex(groups.index(last))
+        elif len(groups) == 1:
+            self.devices.setCurrentIndex(0)
+        else:
+            self.devices.setCurrentIndex(-1)
+        self.devices.blockSignals(False)
+        self.choose_device()
+
+    def choose_device(self):
+        g = self.devices.currentData()
+        if self.device != g:
+            self.stop()
+            self.diag.reset()
+            self.lightlog.clear()
+            self.device = g
+        info = []
+        for i, (path, group, page, usage, rev) in enumerate(self.handles.values()):
+            if group == g:
+                mi = re.search(r"MI_[0-9A-F]{2}", path)
+                info.append(
+                    f'#{i+1}    {mi[0] if mi else "HID"}     Usage {page:04X}/{usage:04X}'
+                    + ("    " + str(rev) if rev else "")
+                )
+        self.diag.info.setText(
+            "ZK-M109 candidate   /   258A : 0028\n" + "\n".join(info)
+            if g
+            else "Select a connected 258A : 0028 mouse."
+        )
+        self.status.setText(
+            "●  Connected"
+            if g
+            else "○  Select device" if self.devices.count() else "○  Disconnected"
+        )
+        self.status.setStyleSheet("color:#22C55E" if g else "color:#F59E0B")
+        self.caps.setText(
+            "   •   ".join([f"{len(info)} collections", "Raw Input", "Windows input"])
+            if g
+            else "Offline editing   •   Hardware status unavailable"
+        )
+
+    def scan(self):
+        if self.native:
+            self.native.refresh()
+
+    def capabilities(self):
+        self.scan()
+        result = "Mouse Only   /   No independent suppression with Raw Input. Monitoring only.\nShared Input   /   "
+        try:
+            self.ready()
+            check(not self.studio.rec, "Finish recording first")
+            self.native.listen(True)
+            self.native.listen(self.enabled)
+            result += "Hook installation succeeded. Verify suppression manually in a blank document. All keyboards and mice share the hooks."
+        except Exception as e:
+            result += str(e)
+        QMessageBox.information(self, "Capabilities", self.diag.info.text() + "\n\n" + result)
+
+    def sample(self):
+        self.diag.sample()
+
+    def hexreport(self, h, r):
+        s = (
+            f"#{list(self.handles).index(h)+1}  First byte / possible ID {r[0]:02X}    "
+            + r.hex(" ").upper()
+        )
+        self.diag.line(s, True)
+        if self.lightlog.isVisible():
+            self.lightlog.appendPlainText(s)
+
+    def physical(self, s):
+        return next((b for b, v in self.c["signals"].items() if v == s), None)
+
+    def observe(self, s, down, desc):
+        b = self.physical(s)
+        self.diag.event_input(b or "Unknown", down, desc, s)
+        if b and (self.mouse.isVisible() or self.mapmouse.isVisible()):
+            for m in (self.mouse, self.mapmouse):
+                if down:
+                    m.live.add(b)
+                else:
+                    m.live.discard(b)
+                m.display(self.c)
+            if down:
+                self.restore_timer.start(220)
+
+    def unflash(self):
+        for m in (self.mouse, self.mapmouse):
+            m.live.clear()
+            m.display(self.c)
+
+    def motion(self, x, y):
+        st = self.studio
+        if (
+            st.rec
+            and not st.paused
+            and st.move.isChecked()
+            and (not st.rec.last or now() - st.rec.last >= 16)
+        ):
+            st.rec.add(now(), "Move", f"{x},{y}")
+
+    def input_event(self, s, down, vk, point=None):
+        st = self.studio
+        if st.rec:
+            if point and s not in MOUSE[5:]:
+                if down:
+                    self.skip_mouse.discard(s)
+                    if win.over_app(*point):
+                        self.skip_mouse.add(s)
+                        return False
+                elif s in self.skip_mouse:
+                    self.skip_mouse.remove(s)
+                    return False
+            if not st.paused:
+                k = "Key" if vk else "Mouse"
+                st.rec.add(
+                    now(), "Wheel" if s in MOUSE[5:] else k + (" down" if down else " up"), vk or s
+                )
+            return False
+        if not self.enabled or not s:
+            return False
+        b = self.physical(s)
+        if not b:
+            return False
+        if down and b not in self.gesture.down:
+            if QApplication.activeWindow():
+                return False
+            if point and win.over_app(*point):
+                return False
+        t = now()
+        used = self.gesture.event(b, down, t)
+        if used:
+            if s.startswith("Scroll"):
+                self.gesture.event(b, False, t)
+            self.clock.start() if not self.clock.isActive() else None
+        return used
+
+    def newgesture(self, n):
+        self.gesture = Gestures(
+            self.c["profiles"][n],
+            self.c["times"],
+            self.enqueue_action,
+            lambda b: self.queue.append((b, None, False)),
+        )
+
+    def enqueue_action(self, b, a):
+        state = self.gesture.down.get(b, {})
+        self.queue.append((b, a, state.get("m", {}).get("Hold") is a))
+
+    def release_output(self, b):
+        for item in reversed(self.held.get(b, [])[:]):
+            try:
+                win.output(*item)
+                self.held[b].remove(item)
+            except OSError:
+                self.log("Release blocked. Press and release the affected control.")
+        if not self.held.get(b):
+            self.held.pop(b, None)
+
+    def hold_output(self, b, k, v):
+        if k == "Shortcut":
+            events = [("Key", "VK" + str(vk)) for vk in chord(v)]
+        elif k in CLICKS and CLICKS[k] in MOUSE[:5]:
+            events = [("Mouse", CLICKS[k])]
+        else:
+            return self.run_action(b, k, v)
+        for op, arg in events:
+            win.output(op + " down", arg)
+            self.held.setdefault(b, []).append((op + " up", arg))
+
+    def toggle(self):
+        if self.enabled:
+            self.stop()
+            return
+        self.ready()
+        check(self.shared, "Choose Shared Input explicitly in Settings. Mouse Only monitors input.")
+        check(self.device, "Connect and select the mouse first.")
+        check(not self.studio.rec, "Finish recording first.")
+        self.newgesture(self.c["active"])
+        self.native.listen(True)
+        self.enabled = True
+        self.state()
+
+    def stop(self):
+        self.enabled = False
+        self.queue.clear()
+        self.gesture = None
+        self.temporary = None
+        self.clock.stop()
+        self.player.stop()
+        for b in list(self.held):
+            self.release_output(b)
+        if self.native:
+            self.native.listen(False)
+        self.studio.finish(False)
+        self.state()
+
+    def state(self):
+        self.togglebtn.setText("Disable remapping" if self.enabled else "Enable remapping")
+        self.modeinfo.setText(
+            ("Shared Input" if self.shared else "Mouse Only")
+            + ("   •   ON" if self.enabled else "   •   OFF")
+        )
+
+    def play(self, b, m, t):
+        self.ready()
+        check(not self.studio.rec, "Finish recording first.")
+        self.player.start(b, m, t)
+        self.clock.start()
+
+    def tick(self):
+        try:
+            t = now()
+            if self.gesture:
+                self.gesture.tick(t)
+            while self.queue:
+                b, a, hold = self.queue.pop(0)
+                if a:
+                    if hold:
+                        self.hold_output(b, *a)
+                    else:
+                        self.run_action(b, *a)
+                else:
+                    self.release_output(b)
+                    if self.player.mode == "While held" and self.player.owner == b:
+                        self.player.stop()
+                    if self.temporary == b:
+                        self.temporary = None
+                        self.gesture.p = self.c["profiles"][self.c["active"]]
+            self.player.tick(t)
+            if not self.player.rows and not (
+                self.gesture and (self.gesture.down or self.gesture.pending)
+            ):
+                self.clock.stop()
+        except Exception as e:
+            self.log("Action failed • " + type(e).__name__)
+            self.stop()
+
+    def run_action(self, b, k, v):
+        if self.c["notify"]:
+            self.tray.showMessage(b, k, QSystemTrayIcon.Information, 800)
+        if k == "Disable":
+            return
+        if k == "Macro":
+            self.play(b, self.c["macros"][v], now())
+        elif k == "Profile":
+            self.activate(v)
+        elif k == "Temporary profile":
+            check(not self.temporary)
+            self.temporary = b
+            self.gesture.p = self.c["profiles"][v]
+        elif k == "Toggle button":
+            self.gesture.muted.symmetric_difference_update([v])
+        elif k == "Toggle remapping":
+            self.stop()
+        elif k == "Snippet":
+            win.output("Text", self.c["snippets"][v])
+        elif k == "Website":
+            webbrowser.open(v)
+        elif k == "Browser":
+            webbrowser.open("about:blank")
+        elif k == "Terminal":
+            os.startfile("wt.exe")
+        elif k == "Open path":
+            check(Path(v).exists())
+            os.startfile(v)
+        else:
+            perform(k, v, win.output)
+
+    def hot(self, i):
+        if i == 3:
+            self.stop()
+        elif i == 0:
+            self.toggle()
+        elif i == 1:
+            self.reveal()
+            self.go(3)
+        elif self.isVisible() and self.tray.isVisible():
+            self.hide()
+        else:
+            self.reveal()
+
+    def reveal(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()

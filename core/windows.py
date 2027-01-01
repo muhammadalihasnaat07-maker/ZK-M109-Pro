@@ -1,0 +1,357 @@
+"""Win64 only. Raw Input is observational. Hooks have no device handle."""
+
+import ctypes as C, struct, winreg, uuid, re, sys, subprocess
+from ctypes import wintypes as W
+from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
+from .engine import *
+
+U = C.windll.user32
+P = C.c_void_p
+I = C.c_uint
+ref = C.byref
+HOOK = C.WINFUNCTYPE(C.c_ssize_t, C.c_int, C.c_size_t, P)
+U.SetWindowsHookExW.restype = P
+U.CallNextHookEx.restype = C.c_ssize_t
+C.windll.kernel32.GetModuleHandleW.restype = P
+
+
+def over_app(x, y):
+    U.WindowFromPoint.restype = P
+    h = U.WindowFromPoint(W.POINT(x, y))
+    pid = I()
+    U.GetWindowThreadProcessId(P(h), ref(pid))
+    return pid.value == os.getpid()
+
+
+class Entry(C.Structure):
+    _fields_ = [("handle", P), ("kind", I)]
+
+
+class Reg(C.Structure):
+    _fields_ = [("page", C.c_ushort), ("usage", C.c_ushort), ("flags", I), ("window", P)]
+
+
+def group(path):
+    # Resolve the PnP container, falling back to isolation if unavailable.
+    try:
+        key = "SYSTEM\\CurrentControlSet\\Enum\\" + "\\".join(path[4:].split("#")[:3])
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as h:
+            value = winreg.QueryValueEx(h, "ContainerID")[0]
+            if uuid.UUID(value).int not in (0, 2**128 - 1):
+                return value
+    except (OSError, ValueError):
+        pass
+    return path
+
+
+def describe(handle, path):
+    # Get preparsed data from Raw Input. No input/output report transfers.
+    size = I()
+    parts = []
+    if (
+        U.GetRawInputDeviceInfoW(P(handle), 0x20000005, None, ref(size)) >= 0
+        and 0 < size.value < 1048576
+    ):
+        buf = C.create_string_buffer(size.value)
+        caps = (C.c_ushort * 32)()
+        if (
+            U.GetRawInputDeviceInfoW(P(handle), 0x20000005, buf, ref(size)) >= 0
+            and C.windll.hid.HidP_GetCaps(buf, ref(caps)) == 0x110000
+        ):
+            parts.append("I/O/Feature bytes " + "/".join(map(str, caps[2:5])))
+    C.windll.hid.HidD_GetProductString.restype = C.c_ubyte
+    C.windll.hid.HidD_GetAttributes.restype = C.c_ubyte
+    kernel = C.windll.kernel32
+    kernel.CreateFileW.restype = P
+    h = kernel.CreateFileW(path, 0, 3, None, 3, 0, None)
+    if h and h != P(-1).value:
+        try:
+            name = C.create_unicode_buffer(128)
+            if C.windll.hid.HidD_GetProductString(P(h), name, C.sizeof(name)):
+                parts.append(" ".join(name.value.split())[:80])
+            attrs = (I * 3)(12)
+            if C.windll.hid.HidD_GetAttributes(P(h), ref(attrs)):
+                parts.append(f"Rev {attrs[2]&65535:04X}")
+        finally:
+            kernel.CloseHandle(P(h))
+    return "   ".join(parts)
+
+
+def devices():
+    n = I()
+    size = C.sizeof(Entry)
+    if U.GetRawInputDeviceList(None, ref(n), size) < 0:
+        raise C.WinError()
+    entries = (Entry * n.value)()
+    got = U.GetRawInputDeviceList(entries, ref(n), size)
+    if got < 0:
+        raise C.WinError()
+    result = {}
+    for e in entries[:got]:
+        path = C.create_unicode_buffer(2048)
+        length = I(2048)
+        if U.GetRawInputDeviceInfoW(P(e.handle), 0x20000007, path, ref(length)) < 0:
+            continue
+        s = path.value.upper()
+        if not re.search(r"VID_258A&PID_0028(?:[&#]|$)", s):
+            continue
+        info = (I * 8)(32)
+        length = I(32)
+        if U.GetRawInputDeviceInfoW(P(e.handle), 0x2000000B, ref(info), ref(length)) < 0:
+            continue
+        page, usage = [(1, 2), (1, 6), (info[5] & 65535, info[5] >> 16)][e.kind]
+        result[e.handle] = (s, group(s), page, usage, describe(e.handle, path.value))
+    return result
+
+
+def output(k, v):
+    if k == "Shortcut":
+        perform(k, v, output)
+        return
+    if k == "Move":
+        if not U.SetCursorPos(*map(int, v.split(","))):
+            raise C.WinError()
+        return
+
+    def send(data):
+        buf = C.create_string_buffer(data, 40)
+        if U.SendInput(1, buf, 40) != 1:
+            raise OSError("Windows blocked simulated input")
+
+    if k == "Text":
+        raw = v.encode("utf-16le")
+        for (x,) in struct.iter_unpack("<H", raw):
+            for flag in (4, 6):
+                send(struct.pack("<I4xHHI", 1, 0, x, flag))
+    elif k.startswith("Key"):
+        x = chord(v)[0]
+        extended = x in (91, 92, 111, 163, 165) or 33 <= x <= 46 or 166 <= x <= 183
+        send(
+            struct.pack(
+                "<I4xHHI", 1, x, U.MapVirtualKeyW(x, 0) & 255, int(extended) + 2 * k.endswith("up")
+            )
+        )
+    else:
+        data, flag = {
+            "Left": (0, 2),
+            "Right": (0, 8),
+            "Middle": (0, 32),
+            "Upper arrow": (2, 128),
+            "Lower arrow": (1, 128),
+            "Scroll up": (120, 2048),
+            "Scroll down": (-120, 2048),
+        }[v]
+        send(
+            struct.pack("<I12xiI", 0, data, flag * (2 if k.endswith("up") and k != "Wheel" else 1))
+        )
+
+
+class Native(QAbstractNativeEventFilter):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.hwnd = P(int(app.winId()))
+        self.handles = {}
+        self.regs = set()
+        self.hooks = []
+        self.callbacks = []
+        self.ids = []
+        self.scan = QTimer(app)
+        self.scan.setSingleShot(True)
+        self.scan.timeout.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self):
+        try:
+            self.handles = devices()
+            wanted = {(1, 2), (1, 6)} | {
+                (r[2], r[3]) for r in self.handles.values() if r[2] and r[3]
+            }
+            for page, usage in wanted - self.regs:
+                r = Reg(page, usage, 0x2100, self.hwnd)
+                if U.RegisterRawInputDevices(ref(r), 1, C.sizeof(r)):
+                    self.regs.add((page, usage))
+                else:
+                    self.app.log("Raw Input registration failed for %04X/%04X" % (page, usage))
+            self.app.connected(self.handles)
+        except Exception:
+            self.handles = {}
+            self.app.connected({})
+            self.app.log("Device scan failed. Recheck USB and permissions.")
+
+    def hotkeys(self, keys):
+        for i in self.ids:
+            U.UnregisterHotKey(self.hwnd, i)
+        self.ids = []
+        for i, s in reversed(list(enumerate(keys, 101))):
+            mod, vk = hotkey(s)
+            if U.RegisterHotKey(self.hwnd, i, mod | 0x4000, vk):
+                self.ids.append(i)
+            else:
+                self.app.log("Shortcut unavailable • " + s)
+        return 104 in self.ids
+
+    def nativeEventFilter(self, kind, ptr):
+        msg = W.MSG.from_address(int(ptr))
+        try:
+            if msg.hWnd == self.hwnd.value:
+                if msg.message == 0x312 and msg.wParam in self.ids:
+                    self.app.hot(msg.wParam - 101)
+                    return True, 0
+                if msg.message in (0xFE, 0x219):
+                    if msg.message == 0xFE and msg.wParam == 2 and msg.lParam in self.handles:
+                        self.app.stop()
+                    self.scan.start(220)
+                if msg.message == 255:
+                    self.raw(P(msg.lParam))
+        except Exception:
+            self.app.log("Native event failed")
+            self.app.stop()
+        return False, 0
+
+    def raw(self, h):
+        n = I()
+        if U.GetRawInputData(h, 0x10000003, None, ref(n), 24) < 0 or not 24 <= n.value <= 1048576:
+            return
+        buf = C.create_string_buffer(n.value)
+        if U.GetRawInputData(h, 0x10000003, buf, ref(n), 24) < 0:
+            return
+        kind, _, handle = struct.unpack_from("<IIQ", buf)
+        if handle not in self.handles or self.handles[handle][1] != self.app.device:
+            return
+        data = buf.raw[24:]
+        if kind == 0:
+            flags, delta = struct.unpack_from("<Hh", data, 4)
+            self.app.sample()
+            for i, b in enumerate(MOUSE[:5]):
+                for j in (0, 1):
+                    if flags & (1 << (2 * i + j)):
+                        self.app.observe(b, j == 0, "mouse")
+            if flags & 1024:
+                self.app.observe(MOUSE[5 if delta > 0 else 6], True, "wheel")
+        elif kind == 1:
+            scan, f, _, vk = struct.unpack_from("<4H", data)
+            self.app.observe(pad(scan, f & 6) or "Other", not f & 1, f"SC {scan:03X}  VK {vk:02X}")
+        else:
+            for r in reports(data[8:], *struct.unpack_from("<II", data)):
+                self.app.hexreport(handle, r)
+
+    def listen(self, on):
+        if bool(self.hooks) == on:
+            return
+        for h in self.hooks:
+            U.UnhookWindowsHookEx(P(h))
+        self.hooks = []
+        self.callbacks = []
+        if not on:
+            return
+
+        def make(keyboard):
+            @HOOK
+            def proc(code, msg, addr):
+                try:
+                    if code == 0:
+                        a, b, c, d = struct.unpack("<4I", C.string_at(addr, 16))
+                        if keyboard and not c & 16:
+                            signal = pad(b, c & 1)
+                            if self.app.input_event(signal, not c & 128, "VK" + str(a)):
+                                return 1
+                        elif not keyboard and not d & 1:
+                            x, y = struct.unpack("<ii", C.string_at(addr, 8))
+                            if msg == 512:
+                                self.app.motion(x, y)
+                            else:
+                                button = {
+                                    513: "Left",
+                                    514: "Left",
+                                    516: "Right",
+                                    517: "Right",
+                                    519: "Middle",
+                                    520: "Middle",
+                                    522: MOUSE[6 if c & 0x80000000 else 5],
+                                    523: MOUSE[4 if c >> 16 == 1 else 3],
+                                    524: MOUSE[4 if c >> 16 == 1 else 3],
+                                }.get(msg)
+                                if button and self.app.input_event(
+                                    button, msg in (513, 516, 519, 522, 523), None, (x, y)
+                                ):
+                                    return 1
+                except Exception:
+                    QTimer.singleShot(0, self.app.stop)
+                return U.CallNextHookEx(None, code, C.c_size_t(msg), P(addr))
+
+            return proc
+
+        for t in (13, 14):
+            cb = make(t == 13)
+            self.callbacks.append(cb)
+            h = U.SetWindowsHookExW(t, cb, P(C.windll.kernel32.GetModuleHandleW(None)), 0)
+            if not h:
+                self.listen(False)
+                raise C.WinError()
+            self.hooks.append(h)
+
+    def close(self):
+        self.listen(False)
+        self.hotkeys([])
+        for page, usage in self.regs:
+            r = Reg(page, usage, 1, None)
+            U.RegisterRawInputDevices(ref(r), 1, C.sizeof(r))
+
+
+def startup(enable=None):
+    with winreg.CreateKey(
+        winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"
+    ) as key:
+        name = "ZK-M109 Pro"
+        if enable:
+            args = (
+                [sys.executable]
+                if getattr(sys, "frozen", False)
+                else [
+                    str(Path(sys.executable).with_name("pythonw.exe")),
+                    str(Path(sys.argv[0]).resolve()),
+                ]
+            )
+            winreg.SetValueEx(key, name, 0, winreg.REG_SZ, subprocess.list2cmdline(args))
+        elif enable == False:
+            try:
+                winreg.DeleteValue(key, name)
+            except FileNotFoundError:
+                pass
+        try:
+            winreg.QueryValueEx(key, name)
+            return True
+        except FileNotFoundError:
+            return False
+
+
+def settings(vals=None):
+    def spi(code, n=0, p=None):
+        if not U.SystemParametersInfoW(code, n, p, 3 if vals else 0):
+            raise C.WinError()
+
+    speed, vert, horiz = I(), I(), I()
+    acc = (I * 3)()
+    spi(3, 0, acc)
+    if vals is None:
+        spi(0x70, 0, ref(speed))
+        spi(104, 0, ref(vert))
+        spi(108, 0, ref(horiz))
+        return [
+            speed.value,
+            bool(acc[2]),
+            vert.value,
+            horiz.value,
+            U.GetDoubleClickTime(),
+            bool(U.GetSystemMetrics(23)),
+        ]
+    s, a, v, h, d, l = vals
+    spi(0x71, 0, P(s))
+    if bool(acc[2]) != a:
+        acc[:] = (6, 10, 1) if a else (0, 0, 0)
+        spi(4, 0, acc)
+    spi(105, v)
+    spi(109, h)
+    spi(32, d)
+    spi(33, int(l))

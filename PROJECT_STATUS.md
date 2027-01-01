@@ -1,0 +1,14 @@
+# Release checklist
+- [x] Review photos and supplied observations
+- [ ] Inspect missing capture and descriptor
+- [x] Create application modules, dependency definitions and durable local settings
+- [x] Render and review nine Qt pages and interactive views
+- [x] Implement Windows Raw Input, global hooks and output adapters
+- [x] Implement action routing, triggers, shortcuts and macro editing
+- [x] Implement profiles, local recovery, tray and startup integration
+- [x] Implement diagnostic views and Windows pointer settings
+- [x] Run Linux logic, mocked native and offscreen widget tests
+- [x] Review layout, input handling and cancellation
+- [x] Prepare Windows build scripts, installer recipe, CI and documentation
+- [ ] Run native Windows builds, clean-machine installation and hardware checklist
+- [ ] Verify any proprietary protocol before considering additional controls

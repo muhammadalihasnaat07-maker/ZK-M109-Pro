@@ -1,0 +1,14 @@
+# Test report · source preview 0.9.0
+
+**36 tests passed on each of two Linux x86-64 environments** using offscreen Qt. CPython 3.12.14 used PySide6 Essentials 6.8.3 and CPython 3.14.10 used 6.10.2. Run run_tests.bat on Windows to repeat the automated suite. The tests do not install hooks, write Windows settings or send real input.
+
+| Test group | Coverage |
+|---|---|
+| tests/test_core.py | Local persistence, invalid JSON isolation, profile round trip, protected recovery, undo/redo, backup, shortcuts, trigger timing, synthetic playback, cancellation, untrusted operations and supplied byte samples |
+| tests/test_native.py | Synthetic Win64 message routing, hook exclusion flags, simulated SendInput field offsets, device filtering and report extraction |
+| tests/test_setup.py | Version and architecture selection, environment backup, failed creation rollback and dependency reuse |
+| tests/test_ui.py | Offscreen navigation, theme, asset loading, simulated disconnect/reconnection and multiple matches, editing, import, queue processing and held shortcut cleanup |
+
+All nine pages were rendered offscreen. The dashboard, assignment view and macro editor were visually inspected. A single-device selection bug was found and corrected. A pointer comparison in the Windows message filter was corrected and a dispatch regression test was added.
+
+**Physical results** — none. No Windows host, ZK-M109, USB capture or report descriptor was accessible. The reports are manually supplied byte fixtures. The test suite does not certify hardware, driver interaction, global suppression, real-time performance, HID metadata access, remaining Windows integrations or package installation. The batch files, workflow and installer were reviewed as source only. Run HARDWARE_CHECKLIST.md before relying on mappings.

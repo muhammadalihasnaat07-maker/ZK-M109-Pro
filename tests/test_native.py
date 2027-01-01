@@ -1,0 +1,104 @@
+"""Exercise Win64 packet and hook logic without installing a real hook."""
+
+import ctypes as C, sys, struct, importlib, unittest
+from unittest.mock import patch, MagicMock
+from types import SimpleNamespace
+
+
+class NativeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if sys.platform != "win32":
+            with (
+                patch.object(C, "windll", MagicMock(), create=True),
+                patch.object(C, "WINFUNCTYPE", C.CFUNCTYPE, create=True),
+                patch.dict(sys.modules, winreg=MagicMock()),
+            ):
+                cls.win = importlib.import_module("core.windows")
+        else:
+            cls.win = importlib.import_module("core.windows")
+
+    def setUp(self):
+        self.u = MagicMock()
+        self.u.CallNextHookEx.return_value = 0
+        self.u.SetWindowsHookExW.return_value = 1
+        self.p = patch.object(self.win, "U", self.u)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.app = MagicMock()
+        self.app.device = "chosen"
+        self.native = SimpleNamespace(
+            hooks=[], callbacks=[], app=self.app, handles={1: ("", "chosen"), 2: ("", "unrelated")}
+        )
+
+    def test_injection_bypass(self):
+        with patch.object(C, "windll", MagicMock(), create=True) as dll:
+            dll.kernel32.GetModuleHandleW.return_value = 123
+            self.win.Native.listen(self.native, True)
+            for cb, msg, data in zip(
+                self.native.callbacks, [256, 513], [(97, 79, 16, 0), (50, 50, 0, 1)]
+            ):
+                packet = C.create_string_buffer(struct.pack("<4I", *data))
+                self.assertEqual(cb(0, msg, C.addressof(packet)), 0)
+            self.app.input_event.assert_not_called()
+            packet = C.create_string_buffer(struct.pack("<4I", 35, 79, 0, 0))
+            self.assertEqual(self.native.callbacks[0](0, 256, C.addressof(packet)), 1)
+            self.app.input_event.assert_called_once_with("Pad1", True, "VK35")
+
+    def test_sendinput_layout(self):
+        sent = []
+
+        def send(count, buf, size):
+            self.assertEqual((count, size), (1, 40))
+            sent.append(buf.raw)
+            return 1
+
+        self.u.SendInput.side_effect = send
+        self.u.MapVirtualKeyW.return_value = 30
+        self.win.output("Key up", "A")
+        self.win.output("Mouse down", "Upper arrow")
+        self.win.output("Wheel", "Scroll down")
+        self.assertEqual(struct.unpack_from("<HHI", sent[0], 8), (65, 30, 2))
+        self.assertEqual(struct.unpack_from("<ii", sent[1], 16), (2, 128))
+        self.assertEqual(struct.unpack_from("<ii", sent[2], 16), (-120, 2048))
+
+    def feed(self, kind, device, data):
+        packet = struct.pack("<IIQQ", kind, 24 + len(data), device, 0) + data
+
+        def read(h, cmd, buf, n, header):
+            n._obj.value = len(packet)
+            if buf is not None:
+                C.memmove(buf, packet, len(packet))
+            return len(packet)
+
+        self.u.GetRawInputData.side_effect = read
+        self.win.Native.raw(self.native, 1)
+
+    def test_raw_filter(self):
+        key = struct.pack("<4H", 80, 0, 0, 98)
+        self.feed(1, 2, key)
+        self.app.observe.assert_not_called()
+        self.feed(1, 1, key)
+        self.app.observe.assert_called_once_with("Pad2", True, "SC 050  VK 62")
+
+    def test_buttons_and_vendor(self):
+        self.feed(0, 1, struct.pack("<IHH", 0, 0x40, 0))
+        self.app.observe.assert_called_once_with("Upper arrow", True, "mouse")
+        data = bytes.fromhex("07 01 B6 31 00")
+        self.feed(2, 1, struct.pack("<II", 5, 1) + data)
+        self.app.hexreport.assert_called_once_with(1, data)
+
+    def test_dispatch(self):
+        m = self.win.W.MSG()
+        m.hWnd = 0x100000002
+        self.native.hwnd = C.c_void_p(m.hWnd)
+        self.native.ids = [104]
+        self.native.raw = MagicMock()
+        m.message = 255
+        m.lParam = 200
+        self.win.Native.nativeEventFilter(self.native, None, C.addressof(m))
+        self.native.raw.assert_called_once()
+        m.message = 0x312
+        m.wParam = 104
+        self.win.Native.nativeEventFilter(self.native, None, C.addressof(m))
+        self.app.hot.assert_called_once_with(3)

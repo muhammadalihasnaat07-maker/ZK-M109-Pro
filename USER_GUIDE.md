@@ -1,0 +1,53 @@
+# Operating guide
+
+## Verify your unit
+
+Connect the mouse before enabling any actions. The dropdown numbers matching mouse collections in enumeration order. If there are several, move one mouse and compare the graph, then select the other. Matching interfaces are grouped only where a container ID is available. Run Capability test. Hook installation alone cannot confirm suppression.
+
+Start in Mouse Only. Open Diagnostics and check the default signals in a quiet document. Press G1 through G4 individually with Num Lock off and on. Nonextended scans 04F, 050 and 051 are the proposed first three. Choose Calibrate, choose a physical label, click Listen, then press that control once. Confirm the signal or repeat. Known labels may be swapped. A new control needs a distinct recognized signal such as Pad4. Left stays reserved. If a control generates only repeated Left, leave it unassigned. Calibration is shared by profiles and matching units.
+
+## Assignments
+
+Use the dashboard list or the labeled diagram. T marks the trigger, D the single DPI cycle, and the star the proposed lighting switch. Amber means no independent mapping. Blue indicates a recognized input path, subject to calibration. Green flashes indicate observed activity. Scroll arrows sit above and below the wheel.
+
+Select a profile other than Original. Set the control, trigger and action. For Shortcut, type Ctrl+Shift+S, F8 or Pad2, or focus the recorder and press a chord. Press Apply assignment. Select Original for a trigger to clear it. Reset button also removes combinations referencing it. Use Open path for local files, folders and executable applications. Website accepts HTTP and HTTPS. Terminal requires Windows Terminal. Snippets are managed under Profiles. Toggle button temporarily mutes or restores a binding until the next engine restart. Toggle remapping can disarm mappings. Use a registered shortcut to re-enable them.
+
+Single is immediate when no competing gesture exists. Double waits up to the selected interval after release before committing a single. Long fires once at the threshold. Hold keeps a shortcut or mouse button down until release and can select a temporary profile. Repeat starts after its delay and then fires at the interval. Release is an independent action. Combo works in either order while both are down within the window. It captures both inputs. Give each a Single mapping if you need a fallback. A button with only a gesture consumes unmatched presses. Combo, long and repeat alternatives may defer Single until release. A second press in a pending double takes priority over a long second press. Timing is in milliseconds and depends on Windows scheduling.
+
+Remapping applies outside the application in Shared Input. Re-enable after edits. Profile activation during remapping keeps it on for another editable profile. Original disarms. G4 defaults to unassigned even if later calibrated. The red trigger can follow Left if it emits the same signal.
+
+## Macros
+
+In Macro Studio choose New, enter a name and optional category, then record or add steps. Recording is global after confirmation. A floating badge remains visible. Pause excludes activity until Resume. Finish appends to the editor. Cancel discards the session. Recording keystrokes can reveal text. Do not use it around passwords, and review the result before saving. Optional motion uses sampled absolute desktop pixels. Prefer the same monitor arrangement and scaling during replay.
+
+Each row has delay before execution, operation and argument. Drag rows, update the selection or use Duplicate, Copy, Paste, Undo and Redo. Examples follow.
+
+| Operation | Argument |
+|---|---|
+| Shortcut | Ctrl+C |
+| Key down or Key up | A, F5, VK65 |
+| Mouse down or Mouse up | Left, Right, Middle, Upper arrow, Lower arrow |
+| Wheel | Scroll up or Scroll down |
+| Move | 640,480 |
+| Wait | Leave empty and enter the duration in delay |
+| Repeat | Integer from 1 to 500 |
+| End repeat | Leave empty |
+
+Recordings show virtual key numbers. Pair down and up events. A repeat block encloses the steps to repeat. Save validates the sequence. Play starts after a two-second focus change window. Once runs once, Count uses the count field, Toggle runs until invoked again or stopped, and While held requires an immediate Single assignment on a non-wheel button. Set speed from 10% to 500%. One macro plays at a time. An editor draft is separate from the saved library. Load the desired item after renaming it.
+
+## Profiles and backups
+
+Productivity uses Copy, Paste, Screenshot, Forward and Back. Gaming uses Q, E, R, 1 and 2. Duplicate a built-in to rename or delete the copy. Shared references must exist before importing a profile. Export each needed macro separately or use Settings → Export backup for a complete set. Profile imports reject external launches. Recreate those locally. Never import untrusted automation. A macro can operate the foreground application even though the file format has no executable script field.
+
+Previous save restores the automatic pre-change copy. Mark working creates a separate snapshot after you have tested the configuration. Restore working retrieves it. Factory reset replaces the library and app settings. It does not revert system-wide Windows mouse changes. Read and note those separately before changing them.
+
+## Global keys
+
+| Default | Function |
+|---|---|
+| Ctrl+Alt+M | Toggle remapping after consent |
+| Ctrl+Alt+P | Open Profiles |
+| Ctrl+Alt+Z | Show or hide with tray available |
+| Ctrl+Alt+F12 | Emergency stop |
+
+Change these in Settings using Ctrl, Alt, Shift or Win plus a letter, digit or function key. Save settings and check the error log. Startup and tray options are off by default. A tray exit fully closes the application.
