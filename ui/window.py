@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.6   /   Windows x64", "muted"),
+            label("v0.9.7   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -185,6 +185,7 @@ class Window(QMainWindow, Runtime):
         self.desc = label("", "muted")
         self.applybtn = btn("Apply assignment", self.assign, True)
         self.apply_on = btn("Apply and enable", lambda: self.assign(enable=True), True)
+        self.direct_btn = btn("Save and start G2–G4", lambda: self.assign(direct=True), True)
         self.only = QCheckBox("Remove other triggers for this button")
         self.conflicts = label("", "muted")
         for w in [self.trigger, self.buttons, self.partner]:
@@ -203,6 +204,7 @@ class Window(QMainWindow, Runtime):
             self.conflicts,
             self.only,
             row(self.applybtn, self.apply_on),
+            self.direct_btn,
             row(
                 btn("Identify G3", self.diag.identify_g3), btn("Check G2–G4", self.diag.check_keys)
             ),
@@ -279,6 +281,8 @@ class Window(QMainWindow, Runtime):
             + summary(c, b)
         )
         can_edit = b in c["signals"] and c["active"] != "Original"
+        self.direct_btn.setVisible(b in SIDE_KEYS and t == "Single")
+        self.direct_btn.setEnabled(can_edit)
         self.applybtn.setEnabled(can_edit)
         self.apply_on.setEnabled(can_edit)
         self.only.setChecked(False)
@@ -288,7 +292,7 @@ class Window(QMainWindow, Runtime):
         self.conflicts.setVisible(can_edit and bool(conflicts))
         self.conflicts.setText("Also active on this button • " + ", ".join(conflicts))
 
-    def assign(self, enable=False):
+    def assign(self, enable=False, direct=False):
         c = deepcopy(self.c)
         b, t = self.target()
         p = c["profiles"][c["active"]]
@@ -332,6 +336,18 @@ class Window(QMainWindow, Runtime):
             and any(m and key in c["signals"] for key, m in p.items())
         )
         self.commit(c)
+        if direct or (
+            was_gkeys == "Direct G-keys" and b in SIDE_KEYS and t == "Single" and k != "Original"
+        ):
+            self.start_direct()
+            return
+        if was_gkeys == "Direct G-keys":
+            self.statusBar().showMessage(
+                "Saved • Direct G-keys stopped. Use Enable remapping for other buttons.", 9000
+            )
+            if enable:
+                self.enable_from_ui()
+            return
         if was_gkeys:
             self.statusBar().showMessage("Saved • Restart Windows G-keys in Diagnostics", 9000)
             if enable:
@@ -760,7 +776,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.6", "sub"),
+                label("ZK-M109 Pro   /   0.9.7", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",

@@ -1,3 +1,7 @@
+# 0.9.7 · Direct G-keys
+
+Save and start the confirmed G2–G4 single actions together. A dedicated Windows message thread handles non-extended keypad scans independently of the Qt interface.
+
 # 0.9.6 · Windows G-keys
 
 Added a separate opt-in Windows hotkey mode for keypad signals, a temporary Q/E/R test, received and sent status, and a warning for unmatched raw presses.

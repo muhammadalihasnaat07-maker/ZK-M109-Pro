@@ -505,3 +505,29 @@ class Interface(unittest.TestCase):
         w.stop()
         QTest.qWait(260)
         self.assertIn("stopped", w.diag.last_action.text())
+
+    def test_direct_button_saves_starts_and_stops(self):
+        from queue import SimpleQueue
+
+        w = self.gkey_setup()
+        w.activate("Gaming")
+        w.pick("G3")
+        w.act.setCurrentText("Scroll down")
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+        ):
+            worker = api.DirectKeys.return_value
+            worker.events = SimpleQueue()
+            w.direct_btn.click()
+            plan = api.DirectKeys.call_args.args[0]
+            self.assertEqual(plan[80], ("G3", "Scroll down", ""))
+            self.assertEqual(w.c["profiles"]["Gaming"]["G3"]["Single"], ["Scroll down", ""])
+            self.assertTrue(w.enabled)
+            worker.events.put((80, "G3 sent Scroll down"))
+            w.poll_direct()
+            self.assertIn("Scroll down", w.diag.last_action.text())
+            w.connected({})
+            worker.close.assert_called_once()
+            self.assertFalse(w.enabled)
+            self.assertFalse(w.direct_timer.isActive())

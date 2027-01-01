@@ -1,10 +1,10 @@
-# ZK-M109 Pro · 0.9.6
+# ZK-M109 Pro · 0.9.7
 
 A local desktop configuration utility for the wired ZK-M109, targeting **Windows 10 and 11 x64**. This source preview includes the application, automated tests, Windows build workflow and installer definition. Native operation and the actual mouse still need verification.
 
 The photographed mouse entry shows VID 258A, PID 0028, revision 0100 and MI_00. Device selection uses Raw Input and available PnP container metadata. The controller family is unconfirmed. See [hardware evidence](HARDWARE_ANALYSIS.md).
 
-**G2–G4 moving through folders?** See the [Windows G-keys test](USER_GUIDE.md) before enabling regular remapping.
+**G2–G4 moving through folders?** Use **Button Assignment → Save and start G2–G4** for the [confirmed keypad layout](USER_GUIDE.md).
 
 ## Start here
 

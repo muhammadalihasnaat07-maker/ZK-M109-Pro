@@ -12,6 +12,10 @@ class Runtime:
         self.skip_mouse = set()
         self.handles = {}
         self.native = None
+        self.direct = None
+        self.direct_timer = QTimer(self)
+        self.direct_timer.setInterval(30)
+        self.direct_timer.timeout.connect(self.poll_direct)
         self.gkey_mode = None
         self.shared = False
         self.tab_consent = False
@@ -136,7 +140,7 @@ class Runtime:
         return next((b for b, v in self.c["signals"].items() if v == s), None)
 
     def observe(self, s, down, desc):
-        b = self.physical(s)
+        b = self.watched_pads.get(s, self.physical(s)) if self.direct else self.physical(s)
         self.diag.event_input(b or "Unknown", down, desc, s)
         if down and s in G3_INPUTS:
             if self.key_test is not None:
@@ -293,6 +297,52 @@ class Runtime:
             win.output(op + " down", arg)
             self.held.setdefault(b, []).append((op + " up", arg))
 
+    def start_direct(self):
+        from core.direct import direct_plan
+
+        check(self.device and self.native, "Connect and select the mouse first.")
+        check(
+            not self.studio.rec and self.key_test is None and self.diag.g3_capture is None,
+            "Finish recording or calibration first.",
+        )
+        self.stop()
+        if 104 not in self.native.ids and not self.fix_emergency():
+            return
+        self.ready()
+        plan = direct_plan(self.c)
+        description = "\n".join(
+            f"{b}   /   SC {scan:03X}   →   {v if k=='Shortcut' else k}"
+            for scan, (b, k, v) in plan.items()
+        )
+        if not ask(
+            self,
+            f"Start Direct G-keys for {self.c['active']}?\n\n{description}\n\nThis also remaps the matching number pad keys on every keyboard in other apps, with Num Lock on or off. Dedicated navigation keys stay unchanged. Other mouse assignments are suspended.\n\nStop with {self.c['hotkeys'][3]} or Stop all.",
+        ):
+            return
+        self.ready()
+        check(self.device, "Mouse disconnected.")
+        self.direct = win.DirectKeys(plan)
+        self.watched_pads = {pad(scan, False): route[0] for scan, route in plan.items()}
+        self.gkey_mode = "Direct G-keys"
+        self.enabled = True
+        self.direct_timer.start()
+        self.state()
+        self.direct_status("Waiting for a press • Click in another app to test.")
+
+    def direct_status(self, text):
+        self.diag.last_action.setText(text)
+        self.diag.line(text)
+        self.statusBar().showMessage(text)
+
+    def poll_direct(self):
+        while self.direct and not self.direct.events.empty():
+            scan, text = self.direct.events.get_nowait()
+            if scan is None:
+                self.stop()
+            else:
+                self.interceptions[pad(scan, False)] = now()
+            self.direct_status(text)
+
     def start_gkeys(self, test=False):
         check(self.device and self.native, "Connect and select the mouse first.")
         check(
@@ -331,7 +381,7 @@ class Runtime:
         )
 
     def gkey_pressed(self, name, b, k, v):
-        if not self.gkey_mode or not self.enabled:
+        if self.direct or not self.gkey_mode or not self.enabled:
             return
         for signal, button in self.watched_pads.items():
             if b == button:
@@ -385,6 +435,11 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        if self.direct:
+            self.direct_timer.stop()
+            self.direct.close()
+            self.direct = None
+            self.statusBar().clearMessage()
         if self.gkey_mode:
             self.gkey_mode = None
             self.native.clear_gkeys()

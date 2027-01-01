@@ -1,5 +1,13 @@
 # Operating guide
 
+## Direct G-keys for the confirmed ZK-M109 layout
+
+Exit the old app from its tray icon. Extract to a new folder and open run.bat. Select Gaming or an editable profile. In Button Assignment, choose G2, G3 or G4 and Single. Use **Apply assignment** for the first edits, then **Save and start G2–G4** on the final edit. Review the list of saved actions before confirming. Any unassigned buttons pass through. Keep the utility running and focus another app. Direct G-keys ON appears in the sidebar.
+
+This mode uses G2 (04F, End), G3 (050, Down) and G4 (051, Page Down) with either Num Lock setting. It ignores prior calibration and also affects matching keypad keys on all keyboards. Dedicated extended navigation keys pass through. Only single shortcuts, presets, mouse actions and Disable are supported. Other mouse assignments are suspended. Use **Stop all** or the emergency shortcut shown in the sidebar to stop.
+
+For a clear test choose Shortcut with F5 on G3 and press G3 in an empty Windows Notepad document. Look for the date and time. Check the status bar and Diagnostics for the intercepted scan and submitted action. Windows accepting simulated input does not guarantee that the target app uses it. To test Scroll down, point inside a long page with room to scroll.
+
 ## If G2–G4 still move the selection
 
 Exit the previous version from the system tray. Extract to a new folder and open run.bat. Open a blank document in normal Windows Notepad. Explorer can move the selection even when a letter is sent.

@@ -418,3 +418,84 @@ def settings(vals=None):
     spi(109, h)
     spi(32, d)
     spi(33, int(l))
+
+
+class DirectKeys:
+    """Run the hook on its own Windows message thread, away from Qt painting."""
+
+    def __init__(self, plan):
+        from threading import Event, Thread
+        from queue import SimpleQueue
+        from .direct import ScanFilter
+
+        self.filter = ScanFilter(plan)
+        self.events = SimpleQueue()
+        self.ready = Event()
+        self.done = Event()
+        self.tid = None
+        self.error = None
+        self.thread = Thread(target=self.run, daemon=True)
+        self.thread.start()
+        if not self.ready.wait(3) or self.error:
+            self.close()
+            raise ValueError(self.error or "Windows keyboard hook timed out.")
+
+    def close(self):
+        self.done.set()
+        if self.tid:
+            U.PostThreadMessageW(self.tid, 0x12, 0, 0)
+        self.thread.join(timeout=0.5)
+
+    def run(self):
+        hook = None
+        dispatch = 0x8001
+
+        def post(scan):
+            if not U.PostThreadMessageW(self.tid, dispatch, scan, 0):
+                raise OSError("Unable to queue action")
+            return True
+
+        @HOOK
+        def callback(code, msg, addr):
+            try:
+                if code == 0 and not self.done.is_set():
+                    vk, scan, flags = struct.unpack("<III", C.string_at(addr, 12))
+                    if self.filter.handle(scan, vk, flags, app_foreground, post):
+                        return 1
+            except Exception:
+                self.done.set()
+                self.events.put((None, "Hook failed. Direct G-keys stopped."))
+                U.PostQuitMessage(1)
+            return U.CallNextHookEx(None, code, C.c_size_t(msg), P(addr))
+
+        try:
+            kernel = C.windll.kernel32
+            self.tid = kernel.GetCurrentThreadId()
+            msg = W.MSG()
+            U.PeekMessageW(ref(msg), None, 0, 0, 0)
+            hook = U.SetWindowsHookExW(13, callback, P(kernel.GetModuleHandleW(None)), 0)
+            if not hook:
+                raise C.WinError()
+            self.ready.set()
+            while not self.done.is_set():
+                if U.GetMessageW(ref(msg), None, 0, 0) <= 0:
+                    break
+                if self.done.is_set() or msg.message != dispatch:
+                    continue
+                scan = msg.wParam
+                b, k, v = self.filter.plan[scan]
+                if app_foreground():
+                    self.events.put((scan, f"{b} skipped • Focus moved to this window."))
+                    continue
+                if k != "Disable":
+                    perform(k, v, output)
+                result = "blocked" if k == "Disable" else "sent " + (v if k == "Shortcut" else k)
+                self.events.put((scan, f"SC {scan:03X} intercepted • {b} • {result}"))
+        except Exception as e:
+            self.error = f"Direct G-keys stopped • {e}"
+        finally:
+            if hook:
+                U.UnhookWindowsHookEx(P(hook))
+            if not self.done.is_set():
+                self.events.put((None, self.error or "Windows input thread stopped."))
+            self.ready.set()

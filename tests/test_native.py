@@ -221,3 +221,68 @@ class NativeTests(unittest.TestCase):
             c["profiles"]["Gaming"]["G2"]["Single"] = ["Shortcut", value]
             with self.assertRaises(ValueError):
                 self.win.gkey_plan(c, True)
+
+    def test_direct_filter(self):
+        from core.direct import ScanFilter, direct_plan
+
+        cfg = self.win.defaults()
+        cfg["active"] = "Gaming"
+        f = ScanFilter(direct_plan(cfg))
+        post = MagicMock(return_value=True)
+        outside = lambda: False
+        for scan, vk in [(79, 35), (80, 40), (81, 34), (79, 97), (80, 98), (81, 99)]:
+            for flag in (1, 16, 17, 128):
+                self.assertFalse(f.handle(scan, vk, flag, outside, post))
+            self.assertFalse(f.handle(scan, vk, 0, lambda: True, post))
+            self.assertTrue(f.handle(scan, vk, 0, outside, post))
+            self.assertTrue(f.handle(scan, vk, 0, outside, post))
+            self.assertTrue(f.handle(scan, vk, 128, lambda: True, post))
+        self.assertEqual(post.call_count, 6)
+        self.assertFalse(f.handle(80, 9, 0, outside, post))
+        self.assertFalse(f.handle(80, 40, 0, outside, lambda s: False))
+
+    def test_direct_windows_pump(self):
+        from core.direct import direct_plan
+        from queue import Queue
+
+        cfg = self.win.defaults()
+        cfg["active"] = "Gaming"
+        cfg["profiles"]["Gaming"]["G3"]["Single"] = ["Scroll down", ""]
+        events = Queue()
+        result = []
+
+        def post(tid, msg, scan, param):
+            events.put((msg, scan))
+            return 1
+
+        def get(ptr, *args):
+            message, scan = events.get(timeout=3)
+            ptr._obj.message = message
+            ptr._obj.wParam = scan
+            return int(message != 18)
+
+        self.u.GetMessageW.side_effect = get
+        self.u.PostThreadMessageW.side_effect = post
+        self.u.GetForegroundWindow.return_value = 1
+        self.u.MapVirtualKeyW.return_value = 1
+        self.u.GetWindowThreadProcessId.return_value = 1
+        self.u.SendInput.side_effect = lambda n, buf, size: result.append(buf.raw) or 1
+        with patch.object(C, "windll", MagicMock(), create=True) as dll:
+            dll.kernel32.GetModuleHandleW.return_value = 12
+            dll.kernel32.GetCurrentThreadId.return_value = 22
+            worker = self.win.DirectKeys(direct_plan(cfg))
+            try:
+                cb = self.u.SetWindowsHookExW.call_args.args[1]
+                for scan, vk in [(79, 35), (80, 40), (81, 34)]:
+                    for flag in (0, 128):
+                        packet = C.create_string_buffer(struct.pack("<4I", vk, scan, flag, 0))
+                        self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
+                    self.assertEqual(worker.events.get(timeout=2)[0], scan)
+                self.assertEqual(len(result), 5)
+                self.assertEqual(struct.unpack_from("<H", result[0], 8)[0], 81)
+                self.assertEqual(struct.unpack_from("<iI", result[2], 16), (-120, 2048))
+                self.assertEqual(struct.unpack_from("<H", result[3], 8)[0], 82)
+            finally:
+                worker.close()
+            self.assertFalse(worker.thread.is_alive())
+            self.u.UnhookWindowsHookEx.assert_called_once()

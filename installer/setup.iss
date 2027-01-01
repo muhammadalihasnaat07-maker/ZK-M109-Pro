@@ -1,7 +1,7 @@
 [Setup]
 AppId=ZK-M109-Pro
 AppName=ZK-M109 Pro
-AppVersion=0.9.6
+AppVersion=0.9.7
 DefaultDirName={localappdata}\Programs\ZK-M109 Pro
 DefaultGroupName=ZK-M109 Pro
 DisableProgramGroupPage=yes
