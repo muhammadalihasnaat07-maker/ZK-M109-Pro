@@ -1,3 +1,7 @@
+# 0.9.2 · Back and Forward
+
+Fixed swapped Raw Input arrow labels. Both input paths now use XButton1 for Back and XButton2 for Forward. Diagnostics includes a guided physical arrow check that preserves profiles and G-key settings.
+
 # 0.9.1 · Side-button calibration
 
 The proposed keypad layout now starts at G2. Diagnostics includes a guided setup and shows the last dispatched action. Enable remapping offers explicit Shared Input consent. Apply assignment retains an enabled session with remaining bindings. Legacy default labels move with their assignments and combination references. Manually calibrated layouts are preserved. A pre-update copy is saved as before-side-key-update.json. The startup lock timeout fix is included.

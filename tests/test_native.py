@@ -83,7 +83,7 @@ class NativeTests(unittest.TestCase):
 
     def test_buttons_and_vendor(self):
         self.feed(0, 1, struct.pack("<IHH", 0, 0x40, 0))
-        self.app.observe.assert_called_once_with("Upper arrow", True, "mouse")
+        self.app.observe.assert_called_once_with("Lower arrow", True, "mouse")
         data = bytes.fromhex("07 01 B6 31 00")
         self.feed(2, 1, struct.pack("<II", 5, 1) + data)
         self.app.hexreport.assert_called_once_with(1, data)
@@ -102,3 +102,29 @@ class NativeTests(unittest.TestCase):
         m.wParam = 104
         self.win.Native.nativeEventFilter(self.native, None, C.addressof(m))
         self.app.hot.assert_called_once_with(3)
+
+    def test_arrow_raw_and_hook_agree(self):
+        with patch.object(C, "windll", MagicMock(), create=True) as dll:
+            dll.kernel32.GetModuleHandleW.return_value = 123
+            self.win.Native.listen(self.native, True)
+        cb = self.native.callbacks[1]
+        for xbutton, signal, flag in [(1, "Lower arrow", 0x40), (2, "Upper arrow", 0x100)]:
+            packet = C.create_string_buffer(struct.pack("<4I", 10, 20, xbutton << 16, 0))
+            for release in (0, 1):
+                self.feed(0, 1, struct.pack("<IHH", 0, flag << release, 0))
+                self.app.observe.assert_called_with(signal, not release, "mouse")
+                cb(0, 523 + release, C.addressof(packet))
+                self.app.input_event.assert_called_with(signal, not release, None, (10, 20))
+
+    def test_navigation_click_output(self):
+        sent = []
+
+        def send(count, buf, size):
+            sent.append(struct.unpack_from("<II", buf.raw, 16))
+            return 1
+
+        self.u.SendInput.side_effect = send
+        for action, number in [("Back", 1), ("Forward", 2)]:
+            sent.clear()
+            self.win.perform(action, "", self.win.output)
+            self.assertEqual(sent, [(number, 128), (number, 256)])

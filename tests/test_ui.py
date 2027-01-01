@@ -178,3 +178,33 @@ class Interface(unittest.TestCase):
             self.assertIn("G4", w.diag.last_action.text())
             w.hot(3)
             self.assertFalse(w.input_event("Pad1", True, "VK97"))
+
+    def test_arrow_calibration_both_orders(self):
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Productivity")
+        old = deepcopy(w.c)
+        for order in [ARROWS[::-1], ARROWS]:
+
+            def simulate():
+                dialog = QApplication.activeModalWidget()
+                for signal in ["Left", "Pad1", order[0], order[0], order[1]]:
+                    w.observe(signal, True, "mouse")
+                    w.observe(signal, False, "mouse")
+                dialog.accept()
+
+            QTimer.singleShot(30, simulate)
+            w.diag.side_wizard(arrows=True)
+            self.assertEqual([w.physical(s) for s in order], ARROWS)
+            self.assertEqual(w.c["profiles"], old["profiles"])
+            self.assertEqual(w.c["signals"]["G2"], old["signals"]["G2"])
+            self.assertFalse(w.enabled)
+            self.assertEqual(Store(w.store.path.parent).c, w.c)
+            for signal, action in zip(order, ["Forward", "Back"]):
+                self.assertEqual(
+                    w.c["profiles"]["Productivity"][w.physical(signal)]["Single"][0], action
+                )
+
+    def test_arrow_duplicate_rejected(self):
+        with self.assertRaises(ValueError):
+            arrow_layout(defaults(), ["Upper arrow"] * 2)

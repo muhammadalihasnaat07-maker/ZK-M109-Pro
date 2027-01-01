@@ -59,7 +59,7 @@ class Window(QMainWindow, Runtime):
             None,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.1   /   Windows x64", "muted"),
+            label("v0.9.2   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -259,7 +259,9 @@ class Window(QMainWindow, Runtime):
         self.arg.setCurrentText(a[1])
         self.desc.setText(
             ("Select or duplicate an editable profile. " if c["active"] == "Original" else "")
-            + c["signals"].get(b, "No distinct signal confirmed")
+            + SIGNAL_NAMES.get(
+                c["signals"].get(b), c["signals"].get(b, "No distinct signal confirmed")
+            )
             + "  /  "
             + summary(c, b)
         )
@@ -666,7 +668,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.1", "sub"),
+                label("ZK-M109 Pro   /   0.9.2", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",

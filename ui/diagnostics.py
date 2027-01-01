@@ -61,6 +61,7 @@ class Diagnostics(QFrame):
                         btn("Scan again", app.scan),
                         btn("Capability test", app.capabilities),
                         btn("Calibrate", self.calibrate),
+                        btn("Set up arrows", lambda: self.side_wizard(arrows=True), True),
                         btn("Set up G2–G4", self.side_wizard, True),
                     ),
                     card=True,
@@ -155,7 +156,9 @@ class Diagnostics(QFrame):
                 self.flush.start(50)
 
     def event_input(self, b, down, desc, signal):
-        self.line(f'{b}  /  {signal}   {"DOWN" if down else "UP"}   {desc}')
+        self.line(
+            f'{b}  /  {SIGNAL_NAMES.get(signal,signal)}   {"DOWN" if down else "UP"}   {desc}'
+        )
         t = now()
         if self.end > t and b == "Left":
             if down:
@@ -165,19 +168,24 @@ class Diagnostics(QFrame):
                 self.clicks += 1
             elif self.press:
                 self.duration = t - self.press
-        if self.side_capture and signal in SIGNALS[7:]:
+        if self.side_capture:
             self.side_capture(signal, down)
         if self.wizard and down and signal in SIGNALS:
             self.wizard = None
             self.candidate = signal
-            self.detect.setText("Received   •   " + signal)
+            self.detect.setText("Received   •   " + SIGNAL_NAMES.get(signal, signal))
 
-    def side_wizard(self):
+    def side_wizard(self, arrows=False):
+        labels = ARROWS if arrows else SIDE_KEYS
+        allowed = ARROWS if arrows else SIGNALS[7:]
+        layout = arrow_layout if arrows else side_layout
         device = self.app.device
         check(device, "Connect and select the mouse first.")
         self.app.stop()
         d = QDialog(self)
-        d.setWindowTitle("Identify the three keypad buttons")
+        d.setWindowTitle(
+            "Identify Back and Forward" if arrows else "Identify the three keypad buttons"
+        )
         d.setMinimumWidth(450)
         captured = []
         held = set()
@@ -186,15 +194,17 @@ class Diagnostics(QFrame):
         save = btn("Save layout", d.accept, True)
 
         def update():
-            result.setText("     ".join(f"{b} = {s}" for b, s in zip(SIDE_KEYS, captured)))
-            save.setEnabled(len(captured) == 3 and not held)
+            result.setText(
+                "     ".join(f"{b} = {SIGNAL_NAMES.get(s,s)}" for b, s in zip(labels, captured))
+            )
+            save.setEnabled(len(captured) == len(labels) and not held)
             prompt.setText(
                 "Release the button"
                 if held
                 else (
-                    "Confirm these three signals"
-                    if len(captured) == 3
-                    else "Press " + SIDE_KEYS[len(captured)] + " on the mouse"
+                    "Confirm these signals"
+                    if len(captured) == len(labels)
+                    else "Press " + labels[len(captured)] + " on the mouse"
                 )
             )
 
@@ -202,10 +212,12 @@ class Diagnostics(QFrame):
             if self.app.device != device:
                 d.reject()
                 return
+            if s not in allowed:
+                return
             if not down:
                 held.discard(s)
                 update()
-            elif not held and len(captured) < 3:
+            elif not held and len(captured) < len(labels):
                 if s in captured:
                     prompt.setText("Same signal. Try the next button.")
                     return
@@ -222,7 +234,12 @@ class Diagnostics(QFrame):
             box(
                 prompt,
                 result,
-                "Press and release G2, G3 and G4 in order. Skip G1 and the red trigger. Each button must send a different keypad signal. Saving changes all profiles and leaves remapping off.",
+                (
+                    "Press and release the upper arrow nearer the cable, then the lower arrow nearer your palm. This identifies the physical buttons. Choose their actions in Button Assignment."
+                    if arrows
+                    else "Press and release G2, G3 and G4 in order. Skip G1 and the red trigger. Each button must send a different keypad signal."
+                ),
+                "Saving applies to all profiles and leaves remapping off.",
                 row(btn("Start over", restart), btn("Cancel", d.reject), save),
                 card=True,
             )
@@ -235,7 +252,7 @@ class Diagnostics(QFrame):
             self.side_capture = None
         if accepted:
             check(device == self.app.device, "Device changed during calibration.")
-            self.app.commit(side_layout(self.app.c, captured))
+            self.app.commit(layout(self.app.c, captured))
             self.app.statusBar().showMessage(
                 "Layout saved • Choose a profile and enable remapping.", 9000
             )

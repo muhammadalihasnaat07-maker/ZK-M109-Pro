@@ -5,6 +5,10 @@ from urllib.parse import urlsplit
 
 MOUSE = ["Left", "Right", "Middle", "Upper arrow", "Lower arrow", "Scroll up", "Scroll down"]
 BUTTONS = MOUSE + ["G1", "G2", "G3", "G4", "Red trigger", "DPI cycle", "Lighting"]
+# Keep the persisted signal names, independent of the calibrated physical labels.
+XBUTTONS = {1: "Lower arrow", 2: "Upper arrow"}
+ARROWS = ["Upper arrow", "Lower arrow"]
+SIGNAL_NAMES = {"Lower arrow": "XButton1 (Back)", "Upper arrow": "XButton2 (Forward)"}
 SIGNALS = MOUSE + ["Pad1", "Pad2", "Pad3", "Pad4"]
 SIDE_KEYS = ["G2", "G3", "G4"]
 TRIGGERS = ["Single", "Double", "Long", "Hold", "Repeat", "Release", "Combo"]
@@ -71,20 +75,15 @@ PRESETS = dict(
         "Ctrl+C Ctrl+V Ctrl+X Ctrl+Z Ctrl+Y Ctrl+A Ctrl+S Ctrl+F Win+Print Win+Shift+S Ctrl+Shift+Esc Win+E Win+D Alt+Tab Win+Ctrl+Left Win+Ctrl+Right VolumeUp VolumeDown Mute Play Next Previous Stop".split(),
     )
 )
-CLICKS = dict(
-    zip(
-        [
-            "Left click",
-            "Right click",
-            "Middle click",
-            "Forward",
-            "Back",
-            "Scroll up",
-            "Scroll down",
-        ],
-        MOUSE,
-    )
-)
+CLICKS = {
+    "Left click": "Left",
+    "Right click": "Right",
+    "Middle click": "Middle",
+    "Forward": XBUTTONS[2],
+    "Back": XBUTTONS[1],
+    "Scroll up": "Scroll up",
+    "Scroll down": "Scroll down",
+}
 ACTIONS = [
     "Original",
     "Disable",
@@ -316,6 +315,18 @@ def upgrade(c):
                 dest[t] = [kind, value]
         out["profiles"][n] = mapped
     return out
+
+
+def arrow_layout(c, signals):
+    check(len(signals) == 2 and set(signals) == set(ARROWS), "Press each arrow once.")
+    new = deepcopy(c)
+    m = new["signals"]
+    check(
+        {m[b] for b in ARROWS} == set(ARROWS),
+        "Use Calibrate to restore the arrow signals from other controls first.",
+    )
+    m.update(zip(ARROWS, signals))
+    return validate(new)
 
 
 def side_layout(c, signals):

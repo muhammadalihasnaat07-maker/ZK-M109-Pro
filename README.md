@@ -1,4 +1,4 @@
-# ZK-M109 Pro · 0.9.1
+# ZK-M109 Pro · 0.9.2
 
 A local desktop configuration utility for the wired ZK-M109, targeting **Windows 10 and 11 x64**. This source preview includes the application, automated tests, Windows build workflow and installer definition. Native operation and the actual mouse still need verification.
 

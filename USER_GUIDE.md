@@ -6,6 +6,12 @@ Connect the mouse before enabling any actions. The dropdown numbers matching mou
 
 Start in Mouse Only. Open Diagnostics and check the default signals in a quiet document. Press G1 through G4 individually with Num Lock off and on. Choose Set up G2–G4 and press each requested button once. Save layout only if all three distinct keypad signals appear. The suggested scans are 04F, 050 and 051. For individual corrections use the following procedure. Choose Calibrate, choose a physical label, click Listen, then press that control once. Confirm the signal or repeat. Known labels may be swapped. A new control needs a distinct recognized signal such as Pad4. Left stays reserved. If a control generates only repeated Left, leave it unassigned. Calibration is shared by profiles and matching units.
 
+## Back and Forward
+
+Choose Diagnostics → Set up arrows. Press and release the arrow nearest the cable first, then the one nearest your palm. Save layout. If you calibrated under 0.9.1, repeat this step to replace any reversed calibration. All profiles share calibration. Assigned actions stay attached to their physical labels.
+
+Select Productivity. In Button Assignment check that Upper arrow uses Single → Forward and Lower arrow uses Single → Back. Apply any changes, then enable remapping. Shared Input affects other mice and matching keyboard keys. To test, visit three pages in the same browser tab and go back once using the browser toolbar. The upper arrow should take you forward and the lower arrow should return you. Original leaves Windows behavior unchanged.
+
 ## Assignments
 
 Use the dashboard list or the labeled diagram. T marks the trigger, D the single DPI cycle, and the star the proposed lighting switch. Amber means no independent mapping. Blue indicates a recognized input path, subject to calibration. Green flashes indicate observed activity. Scroll arrows sit above and below the wheel.

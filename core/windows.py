@@ -5,6 +5,8 @@ from ctypes import wintypes as W
 from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
 from .engine import *
 
+# RAWMOUSE flag pairs are ordered left, right, middle, X1, X2.
+RAW_BUTTONS = ("Left", "Right", "Middle", XBUTTONS[1], XBUTTONS[2])
 U = C.windll.user32
 P = C.c_void_p
 I = C.c_uint
@@ -145,8 +147,8 @@ def output(k, v):
             "Left": (0, 2),
             "Right": (0, 8),
             "Middle": (0, 32),
-            "Upper arrow": (2, 128),
-            "Lower arrow": (1, 128),
+            XBUTTONS[2]: (2, 128),
+            XBUTTONS[1]: (1, 128),
             "Scroll up": (120, 2048),
             "Scroll down": (-120, 2048),
         }[v]
@@ -232,7 +234,7 @@ class Native(QAbstractNativeEventFilter):
         if kind == 0:
             flags, delta = struct.unpack_from("<Hh", data, 4)
             self.app.sample()
-            for i, b in enumerate(MOUSE[:5]):
+            for i, b in enumerate(RAW_BUTTONS):
                 for j in (0, 1):
                     if flags & (1 << (2 * i + j)):
                         self.app.observe(b, j == 0, "mouse")
@@ -278,8 +280,8 @@ class Native(QAbstractNativeEventFilter):
                                     519: "Middle",
                                     520: "Middle",
                                     522: MOUSE[6 if c & 0x80000000 else 5],
-                                    523: MOUSE[4 if c >> 16 == 1 else 3],
-                                    524: MOUSE[4 if c >> 16 == 1 else 3],
+                                    523: XBUTTONS.get(c >> 16),
+                                    524: XBUTTONS.get(c >> 16),
                                 }.get(msg)
                                 if button and self.app.input_event(
                                     button, msg in (513, 516, 519, 522, 523), None, (x, y)
