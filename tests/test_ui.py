@@ -538,6 +538,7 @@ class Interface(unittest.TestCase):
         w = self.gkey_setup()
         w.activate("Gaming")
         saved = deepcopy(w.c)
+        w.background_media.setChecked(True)
         with (
             patch("ui.runtime.ask", return_value=True),
             patch("ui.runtime.win", create=True) as api,
@@ -650,10 +651,14 @@ class Interface(unittest.TestCase):
 
     def test_close_preserves_auto_session(self):
         from queue import SimpleQueue
+
         w = self.gkey_setup()
         w.background_media.setChecked(False)
         w.c["tray"] = False
-        with patch("ui.runtime.ask", return_value=True), patch("ui.runtime.win", create=True) as api:
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+        ):
             api.active_category.return_value = "Media"
             api.DirectKeys.return_value.events = SimpleQueue()
             w.auto_start.click()
@@ -669,3 +674,49 @@ class Interface(unittest.TestCase):
             w.reveal()
             self.assertTrue(w.isVisible())
             api.DirectKeys.return_value.close.assert_not_called()
+
+    def test_wheel_overlay(self):
+        from queue import SimpleQueue
+
+        w = self.gkey_setup()
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+            patch("ui.runtime.now", return_value=600),
+        ):
+            api.active_category.return_value = "Base"
+            api.U.GetForegroundWindow.return_value = 15
+            q = SimpleQueue()
+            api.DirectKeys.return_value.events = q
+            w.auto_start.click()
+            q.put(("wheel", (100, 15)))
+            w.poll_direct()
+            self.assertIn("Productivity", w.profile_popup.text())
+            q.put(("wheel", (410, 15)))
+            q.put(("wheel", (570, 15)))
+            w.poll_direct()
+            self.assertIn("Original", w.profile_popup.text())
+            api.active_category.return_value = "Documents"
+            w.refresh_auto()
+            self.assertIn("Documents", w.profile_popup.text())
+            self.assertTrue(w.profile_popup.isVisible())
+            w.stop()
+            self.assertFalse(w.profile_popup.isVisible())
+
+    def test_live_new_profile(self):
+        w = self.gkey_setup()
+        with (
+            patch("ui.runtime.ask", return_value=True) as ask,
+            patch("ui.runtime.win", create=True) as api,
+            patch("ui.window.QInputDialog.getText", return_value=("Studio", True)),
+        ):
+            api.active_category.return_value = "Base"
+            api.U.GetForegroundWindow.return_value = 15
+            w.auto_start.click()
+            w.manage("profiles", "New")
+            self.assertTrue(w.enabled)
+            self.assertEqual(w.cycle.names[w.cycle.base], "Studio")
+            self.assertEqual(w.cycle.update("Base", 15, 1), "Media")
+            self.assertEqual(w.cycle.update("Base", 15, -1), "Base")
+            self.assertEqual(ask.call_count, 1)
+            w.stop()

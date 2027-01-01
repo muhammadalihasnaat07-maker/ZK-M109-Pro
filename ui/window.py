@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.16   /   Windows x64", "muted"),
+            label("v0.9.18   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -336,7 +336,10 @@ class Window(QMainWindow, Runtime):
             and not self.gkey_mode
             and any(m and key in c["signals"] for key, m in p.items())
         )
-        self.commit(c)
+        self.commit(c, keep_wheel=not direct)
+        if self.cycle:
+            self.statusBar().showMessage("Saved • Wheel switching active", 5000)
+            return
         if direct or (
             was_gkeys == "Direct G-keys" and b in SIDE_KEYS and t == "Single" and k != "Original"
         ):
@@ -380,7 +383,7 @@ class Window(QMainWindow, Runtime):
             p.pop(b, None)
             for m in p.values():
                 m.pop("Combo " + b, None)
-            self.commit(c)
+            self.commit(c, keep_wheel=True)
 
     def update_game_label(self):
         values = []
@@ -504,7 +507,12 @@ class Window(QMainWindow, Runtime):
             else DEFAULT_GAMES
         )
         self.game_summary = label("", "muted")
-        self.background_media.setChecked(pref.get("background") is not False)
+        self.wheel_switch = QCheckBox(
+            "Wheel click switches profiles on all mice • Once for next, twice for previous"
+        )
+        self.wheel_switch.setChecked(pref.get("wheel") is not False)
+        self.wheel_switch.clicked.connect(self.save_auto_boot)
+        self.background_media.setChecked("wheel" in pref and pref.get("background") is True)
         self.auto_boot.setChecked(pref.get("enabled") is True)
         self.auto_boot.clicked.connect(self.set_auto_boot)
         self.background_media.clicked.connect(self.save_auto_boot)
@@ -523,6 +531,7 @@ class Window(QMainWindow, Runtime):
                 "Hold 0.4 s    •    G3 raises volume    /    G4 lowers volume    •    Release to stop",
                 "Documents    •    Copy (double press to paste)    /    Redo    /    Undo",
                 row(self.game_summary, btn("Edit Gaming", self.edit_games)),
+                self.wheel_switch,
                 self.auto_boot,
                 self.background_media,
                 self.auto_label,
@@ -653,7 +662,7 @@ class Window(QMainWindow, Runtime):
             if not ok:
                 return
             d[n] = text
-        self.commit(c)
+        self.commit(c, keep_wheel=group == "profiles" and k != "Import")
 
     def activate(self, n):
         c = deepcopy(self.c)
@@ -663,7 +672,7 @@ class Window(QMainWindow, Runtime):
             and not self.gkey_mode
             and any(m and key in c["signals"] for key, m in c["profiles"][n].items())
         )
-        self.commit(c)
+        self.commit(c, keep_wheel=True)
         if resume:
             self.toggle()
 
@@ -920,7 +929,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.16", "sub"),
+                label("ZK-M109 Pro   /   0.9.18", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
@@ -946,7 +955,10 @@ class Window(QMainWindow, Runtime):
         self.logs.setPlainText("\n".join(self.errors))
         self.recent.setText(s)
 
-    def commit(self, c):
+    def commit(self, c, *, keep_wheel=False):
+        resume = bool(
+            keep_wheel and self.cycle and self.enabled and self.c["hotkeys"] == c["hotkeys"]
+        )
         self.stop()
         validate(c)
         changed = self.c["hotkeys"] != c["hotkeys"]
@@ -973,6 +985,8 @@ class Window(QMainWindow, Runtime):
                 self.native.hotkeys(self.c["hotkeys"])
             raise
         self.refresh()
+        if resume:
+            self.start_direct(automatic=True, resume=True)
 
     def undo(self, redo=False):
         self.stop()

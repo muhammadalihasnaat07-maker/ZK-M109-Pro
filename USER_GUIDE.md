@@ -1,5 +1,11 @@
 # Operating guide
 
+## Wheel profile switch
+
+Under Profiles, enable Wheel click switches profiles and start auto switch. Click the wheel once to advance, twice within 320 ms to go back. A short banner shows the profile on the monitor under the pointer. This replaces middle click on all mice outside this app. Normal scrolling is unchanged. Stop all before changing the checkbox.
+
+Recognized windows use Media, Documents or Gaming. Standard text fields and visible Windows carets select Documents where supported. Some custom editors do not expose them. A wheel selection in a recognized window lasts until focus or category changes. In other apps the selected profile becomes the fallback for this session. The cycle includes Media, Documents, Gaming, Original, Productivity and every saved profile. Saving a profile refreshes the cycle while wheel switching is active. Custom profiles use supported G2–G4 Single actions. Advanced triggers and macros require regular remapping. Unsupported buttons retain their native behavior. Background media selection defaults to off on upgrade. Enable it again in Profiles if desired.
+
 ## Close to tray
 
 Click X or use Close window on the taskbar to hide the main window. Remapping and automatic switching keep running. Click the tray icon to restore the window. Right-click it and choose Exit to quit. If the tray is unavailable, closing exits the app.

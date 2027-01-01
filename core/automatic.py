@@ -24,6 +24,10 @@ DEFAULT_GAMES = frozenset(
 
 DOCUMENTS = {
     "winword",
+    "notepad",
+    "notepad++",
+    "word",
+    "wpswriter",
     "excel",
     "powerpnt",
     "onenote",
@@ -78,6 +82,10 @@ def category(exe, title, playing, games=DEFAULT_GAMES):
         s in title
         for s in (
             "google docs",
+            "docs.google.com",
+            " - word",
+            " - excel",
+            " - powerpoint",
             "google sheets",
             "google slides",
             "word for the web",
@@ -110,12 +118,37 @@ def category(exe, title, playing, games=DEFAULT_GAMES):
     return "Base"
 
 
-def plans(config, base):
+def wheel_plan(config, name):
+    """Keep usable single actions even when a profile needs the full engine."""
+    profile = config["profiles"][name]
+    try:
+        return direct_plan(dict(config, active=name), allow_empty=True), False
+    except ValueError:
+        result = {}
+        for button in SIDE_KEYS:
+            single = profile.get(button, {}).get("Single")
+            if single:
+                isolated = {name: {button: {"Single": single}}}
+                try:
+                    result.update(direct_plan(dict(config, active=name, profiles=isolated)))
+                except ValueError:
+                    continue
+        return result, True
+
+
+def plans(config, base, *, wheel=False):
     check(
         all(set(chord(PRESETS["Paste"])) != set(chord(h)) for h in config["hotkeys"]),
         "Change the app shortcut that conflicts with Paste first.",
     )
-    result = {"Base": base, "Gaming": direct_plan(dict(config, active="Gaming"), allow_empty=True)}
+    result = {
+        "Base": base,
+        "Gaming": (
+            wheel_plan(config, "Gaming")[0]
+            if wheel
+            else direct_plan(dict(config, active="Gaming"), allow_empty=True)
+        ),
+    }
     for name, actions in RULES.items():
         result[name] = {}
         for scan, b, action in zip(SCANS, SIDE_KEYS, actions):
@@ -232,3 +265,44 @@ async def skip_session(manager, forward):
     if not controls.is_previous_enabled:
         return False
     return await session.try_skip_previous_async()
+
+
+class ProfileCycle:
+    """Use a temporary selection in recognized windows and a fallback elsewhere."""
+
+    def __init__(self, config, routes):
+        self.names = {"Media": "Media", "Documents": "Documents", "Gaming": "Gaming"}
+        self.base = "Base"
+        self.override = None
+        self.limited = set()
+        for name in config["profiles"]:
+            key = "Base" if name == config["active"] else "profile/" + name
+            if name == "Gaming":
+                key = "Gaming"
+                if name == config["active"]:
+                    self.base = key
+            routes[key], limited = wheel_plan(config, name)
+            if limited:
+                self.limited.add(key)
+            self.names[key] = name if name not in ("Media", "Documents") else name + " (saved)"
+
+    def resolve(self, group, hwnd):
+        if not group:
+            return None
+        if self.override and self.override[:2] == (group, hwnd):
+            return self.override[2]
+        return self.base if group == "Base" else group
+
+    def update(self, group, hwnd, step=0):
+        if self.override and self.override[:2] != (group, hwnd):
+            self.override = None
+        current = self.resolve(group, hwnd)
+        if not current or not step:
+            return current
+        keys = list(self.names)
+        target = keys[(keys.index(current) + step) % len(keys)]
+        if group == "Base":
+            self.base = target
+        else:
+            self.override = (group, hwnd, target)
+        return target

@@ -450,21 +450,52 @@ def foreground_info():
     return exe, title
 
 
+class GuiThreadInfo(C.Structure):
+    _fields_ = [
+        ("size", I),
+        ("flags", I),
+        ("active", P),
+        ("focus", P),
+        ("capture", P),
+        ("menu", P),
+        ("move", P),
+        ("caret", P),
+        ("rect", W.RECT),
+    ]
+
+
+def editing_text():
+    # Only inspect the control class and caret handle, never the text.
+    info = GuiThreadInfo()
+    info.size = C.sizeof(info)
+    if not U.GetGUIThreadInfo(0, ref(info)) or not info.focus:
+        return False
+    name = C.create_unicode_buffer(128)
+    U.GetClassNameW(P(info.focus), name, len(name))
+    kind = name.value.casefold()
+    return kind == "edit" or kind.startswith(("richedit", "scintilla")) or bool(info.caret)
+
+
 def active_category(playing, games=None):
     from .automatic import category
 
     info = foreground_info()
     if info is None:
         return None
-    if games is not None:
-        return category(*info, playing, games) if info[0] else "Base"
-    return category(*info, playing) if info[0] else "Base"
+    if not info[0]:
+        return "Base"
+    detected = category(*info, False, games) if games is not None else category(*info, False)
+    if detected != "Gaming" and editing_text():
+        return "Documents"
+    return "Media" if detected == "Base" and playing else detected
 
 
 class DirectKeys:
     """Run the hook on its own Windows message thread, away from Qt painting."""
 
-    def __init__(self, plan):
+    def __init__(self, plan, wheel=False):
+        self.wheel = wheel
+        self.cycle = None
         from threading import Event, Thread
         from queue import SimpleQueue
         from .direct import ScanFilter
@@ -491,6 +522,7 @@ class DirectKeys:
 
     def run(self):
         hook = None
+        mouse_hook = None
         from .direct import MediaVolume, DocumentG2
 
         doc = DocumentG2()
@@ -499,6 +531,34 @@ class DirectKeys:
         timer = None
         dispatch, release = 0x8001, 0x8002
         U.SetTimer.restype = C.c_size_t
+
+        def effective_group():
+            _, playback = self.auto
+            group = active_category(playback and playback.playing(), self.games)
+            return self.cycle.resolve(group, U.GetForegroundWindow()) if self.cycle else group
+
+        middle_down = False
+
+        @HOOK
+        def mouse_callback(code, msg, addr):
+            nonlocal middle_down
+            try:
+                if code == 0 and msg in (519, 520) and not self.done.is_set():
+                    flags = I.from_address(addr + 12).value
+                    if not flags & 1:
+                        if msg == 519 and self.auto and not app_foreground():
+                            if not middle_down:
+                                self.events.put(("wheel", (now(), U.GetForegroundWindow())))
+                            middle_down = True
+                            return 1
+                        if msg == 520 and middle_down:
+                            middle_down = False
+                            return 1
+            except Exception:
+                self.events.put((None, "Wheel hook failed. Switching stopped."))
+                self.done.set()
+                U.PostQuitMessage(1)
+            return U.CallNextHookEx(None, code, C.c_size_t(msg), P(addr))
 
         def send_track(key, action):
             from .automatic import track_shortcut
@@ -589,6 +649,12 @@ class DirectKeys:
             hook = U.SetWindowsHookExW(13, callback, P(kernel.GetModuleHandleW(None)), 0)
             if not hook:
                 raise C.WinError()
+            if self.wheel:
+                mouse_hook = U.SetWindowsHookExW(
+                    14, mouse_callback, P(kernel.GetModuleHandleW(None)), 0
+                )
+                if not mouse_hook:
+                    raise C.WinError()
             self.ready.set()
             while not self.done.is_set():
                 if U.GetMessageW(ref(msg), None, 0, 0) <= 0:
@@ -598,7 +664,7 @@ class DirectKeys:
                 if msg.message == 0x113 and doc_timer and msg.wParam == doc_timer:
                     _, playback = self.auto
                     document_input(
-                        active_category(playback and playback.playing(), self.games),
+                        effective_group(),
                         U.GetForegroundWindow(),
                     )
                     continue
@@ -614,7 +680,7 @@ class DirectKeys:
                     if not released and volume.down and scan not in self.filter.held:
                         continue
                     _, playback = self.auto
-                    media = active_category(playback and playback.playing(), self.games) == "Media"
+                    media = effective_group() == "Media"
                     actions = volume.update(now(), U.GetForegroundWindow(), media, released)
                     if volume.scan is None:
                         U.KillTimer(None, C.c_size_t(timer))
@@ -629,7 +695,7 @@ class DirectKeys:
                 prefix = ""
                 if auto:
                     routes, playback = auto
-                    group = active_category(playback and playback.playing(), self.games)
+                    group = effective_group()
                     if (
                         not group
                         or msg.lParam != U.GetForegroundWindow()
@@ -665,6 +731,8 @@ class DirectKeys:
                 U.KillTimer(None, C.c_size_t(doc_timer))
             if timer:
                 U.KillTimer(None, C.c_size_t(timer))
+            if mouse_hook:
+                U.UnhookWindowsHookEx(P(mouse_hook))
             if hook:
                 U.UnhookWindowsHookEx(P(hook))
             if not self.done.is_set():

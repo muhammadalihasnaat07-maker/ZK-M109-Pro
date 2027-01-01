@@ -13,6 +13,8 @@ class Runtime:
         self.handles = {}
         self.native = None
         self.direct = None
+        self.pending_wheel = None
+        self.cycle = None
         self.boot_pending = False
         self.auto_routes = None
         self.playback = None
@@ -127,6 +129,7 @@ class Runtime:
                 enabled=self.auto_boot.isChecked(),
                 background=self.background_media.isChecked(),
                 games=sorted(self.games),
+                wheel=self.wheel_switch.isChecked(),
             ),
         )
 
@@ -360,29 +363,86 @@ class Runtime:
             win.output(op + " down", arg)
             self.held.setdefault(b, []).append((op + " up", arg))
 
-    def refresh_auto(self):
+    def show_profile(self, name, manual):
+        if not hasattr(self, "profile_popup"):
+            self.profile_popup = QLabel(
+                self,
+                Qt.Tool
+                | Qt.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowDoesNotAcceptFocus
+                | Qt.WindowTransparentForInput,
+            )
+            self.profile_popup.setAttribute(Qt.WA_ShowWithoutActivating)
+            self.profile_popup.setAttribute(Qt.WA_TransparentForMouseEvents)
+            self.profile_popup.setTextFormat(Qt.PlainText)
+            self.profile_popup.setStyleSheet(
+                "background:#101b31;color:#eaf7ff;border:2px solid #38c8fe;padding:14px 26px;font:600 16px 'Segoe UI';"
+            )
+            self.popup_timer = QTimer(self)
+            self.popup_timer.setSingleShot(True)
+            self.popup_timer.timeout.connect(self.profile_popup.hide)
+        popup = self.profile_popup
+        popup.setText(("Manual" if manual else "Auto") + "   •   " + name)
+        popup.adjustSize()
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        rect = screen.availableGeometry()
+        popup.move(rect.center().x() - popup.width() // 2, rect.top() + 48)
+        popup.show()
+        self.popup_timer.start(1450)
+
+    def wheel_press(self, t, hwnd):
+        if not self.cycle or not self.auto_routes:
+            return
+        if self.pending_wheel:
+            then, target = self.pending_wheel
+            self.pending_wheel = None
+            if target == hwnd and t - then <= 320:
+                self.refresh_auto(-1, hwnd)
+                return
+            if target == hwnd:
+                self.refresh_auto(1, hwnd)
+        self.pending_wheel = (t, hwnd)
+
+    def refresh_auto(self, step=0, target=None):
         if not self.auto_routes or not self.direct:
             return
+        hwnd = win.U.GetForegroundWindow()
+        if target and hwnd != target:
+            return
         group = win.active_category(self.playback and self.playback.playing(), self.games)
+        if self.cycle:
+            group = self.cycle.update(group, hwnd, step)
         if group:
+            changed = self.auto_group != group
             self.auto_group = group
             self.direct.filter.plan = self.auto_routes[group]
             self.watched_pads = {
                 pad(scan, False): v[0] for scan, v in self.direct.filter.plan.items()
             }
+            if self.cycle and (changed or step or self.first_profile):
+                self.first_profile = False
+                position = list(self.cycle.names).index(group) + 1
+                self.show_profile(
+                    f"{position}/{len(self.cycle.names)}   {self.cycle.names[group]}", bool(step)
+                )
         name = self.c["active"] if self.auto_group == "Base" else self.auto_group
+        fallback = self.c["active"]
+        if self.cycle:
+            name = self.cycle.names.get(self.auto_group, name)
+            fallback = self.cycle.names[self.cycle.base]
+            if self.auto_group in self.cycle.limited:
+                name += " (supported singles only)"
         note = (
             " • Background detection unavailable"
             if self.playback and self.playback.unavailable
             else ""
         )
-        self.auto_label.setText(
-            f"Active / last used • {name}    |    Fallback • {self.c['active']}" + note
-        )
+        self.auto_label.setText(f"Active / last used • {name}    |    Fallback • {fallback}" + note)
         self.modeinfo.setText(f"Auto • ON  /  {name}")
         self.tray.setToolTip("ZK-M109 Pro • " + name)
 
-    def start_direct(self, automatic=False, from_boot=False):
+    def start_direct(self, automatic=False, from_boot=False, *, resume=False):
         from core.direct import direct_plan
 
         check(self.device and self.native, "Connect and select the mouse first.")
@@ -394,10 +454,15 @@ class Runtime:
         if 104 not in self.native.ids and not self.fix_emergency():
             return
         self.ready()
-        from core.automatic import plans, Playback
+        from core.automatic import plans, Playback, wheel_plan
 
-        plan = direct_plan(self.c, allow_empty=automatic)
-        routes = plans(self.c, plan) if automatic else None
+        wheel = automatic and self.wheel_switch.isChecked()
+        plan = (
+            wheel_plan(self.c, self.c["active"])[0]
+            if wheel
+            else direct_plan(self.c, allow_empty=automatic)
+        )
+        routes = plans(self.c, plan, wheel=wheel) if automatic else None
         description = "\n".join(
             f"{b}   /   SC {scan:03X}   →   {v if k=='Shortcut' else k}"
             for scan, (b, k, v) in plan.items()
@@ -417,6 +482,11 @@ class Runtime:
                 + (description or "Original keys")
                 + chr(10)
                 + chr(10)
+                + (
+                    "Wheel clicks on all mice switch profiles. Single goes forward, double goes back. Saved profiles use supported G2–G4 Single actions only.\n"
+                    if self.wheel_switch.isChecked()
+                    else ""
+                )
                 + "Checks the foreground app and browser tab title locally."
                 + (
                     " Checks Windows playback status too."
@@ -424,19 +494,30 @@ class Runtime:
                     else ""
                 )
             )
-        if not (automatic and from_boot and self.auto_boot.isChecked()) and not ask(
+        if not (automatic and (resume or (from_boot and self.auto_boot.isChecked()))) and not ask(
             self,
             f"{heading}\n\n{description}\n\nThis also remaps the matching number pad keys on every keyboard in other apps, with Num Lock on or off. Dedicated navigation keys stay unchanged. Other mouse assignments are suspended.\n\nStop with {self.c['hotkeys'][3]} or Stop all.",
         ):
             return
         self.ready()
         check(self.device, "Mouse disconnected.")
-        self.direct = win.DirectKeys(plan)
+        if wheel:
+            from core.automatic import ProfileCycle
+
+            self.cycle = ProfileCycle(self.c, routes)
+            if self.cycle.limited:
+                self.log(
+                    "Supported Single actions only in "
+                    + ", ".join(self.cycle.names[k] for k in self.cycle.limited)
+                )
+        self.direct = win.DirectKeys(plan, wheel=True) if wheel else win.DirectKeys(plan)
+        self.direct.cycle = self.cycle
         self.watched_pads = {pad(scan, False): route[0] for scan, route in plan.items()}
         self.gkey_mode = "Auto" if automatic else "Direct G-keys"
         self.enabled = True
         if automatic:
-            self.auto_group = "Base"
+            self.auto_group = self.cycle.base if self.cycle else "Base"
+            self.first_profile = True
             self.auto_routes = routes
             self.playback = Playback() if self.background_media.isChecked() else None
             self.direct.games = self.games
@@ -456,11 +537,18 @@ class Runtime:
     def poll_direct(self):
         while self.direct and not self.direct.events.empty():
             scan, text = self.direct.events.get_nowait()
+            if scan == "wheel":
+                self.wheel_press(*text)
+                continue
             if scan is None:
                 self.stop()
             else:
                 self.interceptions[pad(scan, False)] = now()
             self.direct_status(text)
+        if self.pending_wheel and now() - self.pending_wheel[0] > 320:
+            _, hwnd = self.pending_wheel
+            self.pending_wheel = None
+            self.refresh_auto(1, hwnd)
 
     def start_gkeys(self, test=False):
         check(self.device and self.native, "Connect and select the mouse first.")
@@ -554,6 +642,11 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        self.pending_wheel = None
+        self.cycle = None
+        if hasattr(self, "profile_popup"):
+            self.popup_timer.stop()
+            self.profile_popup.hide()
         if self.boot_pending:
             self.boot_pending = False
             self.auto_label.setText("Automatic startup paused for this session.")
@@ -599,6 +692,7 @@ class Runtime:
                 ("Emergency • " if registered else "Unavailable • ") + self.c["hotkeys"][3]
             )
             self.stopkey.setStyleSheet("color:#22C55E" if registered else "color:#F59E0B")
+        self.wheel_switch.setEnabled(not self.auto_routes)
         self.background_media.setEnabled(not self.auto_routes)
         self.auto_start.setEnabled(not self.auto_routes)
         self.diag.navigation.setEnabled(not self.gkey_mode)

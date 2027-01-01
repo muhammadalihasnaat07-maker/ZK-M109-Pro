@@ -134,3 +134,44 @@ class GamingTests(unittest.TestCase):
         c["profiles"]["Gaming"]["G4"]["Single"] = ["Shortcut", "Ctrl+R"]
         self.assertEqual(plans(c, {})["Gaming"][81], ("G4", "Shortcut", "Ctrl+R"))
         self.assertEqual(c["active"], "Original")
+
+
+class WheelTests(unittest.TestCase):
+    def test_wheel_wrap_focus_override_and_fallback(self):
+        from core.automatic import ProfileCycle
+
+        c = defaults()
+        c["profiles"]["Editing"] = {"G2": {"Single": ["Shortcut", "F7"]}}
+        routes = plans(c, {})
+        cycle = ProfileCycle(c, routes)
+        self.assertEqual(cycle.update("Base", 1), "Base")
+        self.assertEqual(cycle.update("Base", 1, 1), "profile/Productivity")
+        self.assertEqual(cycle.update("Base", 1, 1), "profile/Editing")
+        self.assertEqual(cycle.update("Base", 1, 1), "Media")
+        self.assertEqual(cycle.update("Base", 1, -1), "profile/Editing")
+        self.assertEqual(cycle.update("Documents", 2), "Documents")
+        self.assertEqual(cycle.update("Documents", 2, -1), "Media")
+        self.assertEqual(cycle.resolve("Documents", 2), "Media")
+        self.assertEqual(cycle.update("Documents", 3), "Documents")
+        self.assertEqual(cycle.update("Base", 4), "profile/Editing")
+        self.assertEqual(routes["profile/Editing"][79], ("G2", "Shortcut", "F7"))
+
+    def test_every_profile_both_directions(self):
+        from core.automatic import ProfileCycle, wheel_plan
+
+        c = defaults()
+        c["profiles"]["Media"] = {}
+        c["profiles"]["Studio"] = {
+            "G2": {"Single": ["Shortcut", "F7"], "Double": ["Copy", ""]},
+            "G3": {"Single": ["Macro", "Example"]},
+        }
+        c["active"] = "Studio"
+        routes = plans(c, wheel_plan(c, "Studio")[0], wheel=True)
+        cycle = ProfileCycle(c, routes)
+        self.assertEqual(len(cycle.names), len(c["profiles"]) + 2)
+        self.assertEqual(routes["Base"], {79: ("G2", "Shortcut", "F7")})
+        self.assertIn("Base", cycle.limited)
+        for step in (1, -1):
+            visited = [cycle.update("Base", 1, step) for _ in cycle.names]
+            self.assertEqual(set(visited), set(cycle.names))
+            self.assertEqual(visited[-1], "Base")

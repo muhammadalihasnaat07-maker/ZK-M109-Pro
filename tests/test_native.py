@@ -271,9 +271,9 @@ class NativeTests(unittest.TestCase):
         with patch.object(C, "windll", MagicMock(), create=True) as dll:
             dll.kernel32.GetModuleHandleW.return_value = 12
             dll.kernel32.GetCurrentThreadId.return_value = 22
-            worker = self.win.DirectKeys(direct_plan(cfg))
+            worker = self.win.DirectKeys(direct_plan(cfg), wheel=True)
             try:
-                cb = self.u.SetWindowsHookExW.call_args.args[1]
+                cb = self.u.SetWindowsHookExW.call_args_list[0].args[1]
                 for scan, vk in [(79, 35), (80, 40), (81, 34)]:
                     for flag in (0, 128):
                         packet = C.create_string_buffer(struct.pack("<4I", vk, scan, flag, 0))
@@ -286,6 +286,15 @@ class NativeTests(unittest.TestCase):
                 from core.automatic import plans
 
                 worker.auto = (plans(cfg, direct_plan(cfg)), None)
+                mouse = self.u.SetWindowsHookExW.call_args_list[1].args[1]
+                event = C.create_string_buffer(32)
+                for message in (519, 520):
+                    self.assertEqual(mouse(0, message, C.addressof(event)), 1)
+                self.assertEqual(worker.events.get(timeout=1)[0], "wheel")
+                self.assertEqual(mouse(0, 522, C.addressof(event)), 0)
+                event[12] = 1
+                self.assertEqual(mouse(0, 519, C.addressof(event)), 0)
+                self.assertTrue(worker.events.empty())
                 with (
                     patch.object(self.win, "foreground_info", return_value=("unknown.exe", "")),
                     patch.object(self.win, "active_category", return_value="Media"),
@@ -353,4 +362,4 @@ class NativeTests(unittest.TestCase):
             finally:
                 worker.close()
             self.assertFalse(worker.thread.is_alive())
-            self.u.UnhookWindowsHookEx.assert_called_once()
+            self.assertEqual(self.u.UnhookWindowsHookEx.call_count, 2)
