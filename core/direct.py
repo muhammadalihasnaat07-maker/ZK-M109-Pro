@@ -55,7 +55,7 @@ class ScanFilter:
 
 
 class MediaVolume:
-    """Wait for a third tap before committing volume steps."""
+    """Wait for a second tap before committing volume steps."""
 
     delay = 400
     interval = 120
@@ -105,7 +105,7 @@ class MediaVolume:
                 return []
             self.count += 1
             if timestamp < self.due:
-                if self.count == 3:
+                if self.count == 2:
                     self.count = 0
                     self.scan = None
                     return [(scan, "Next track" if scan == 80 else "Previous track")]

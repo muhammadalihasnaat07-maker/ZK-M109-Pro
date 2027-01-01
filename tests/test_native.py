@@ -302,7 +302,7 @@ class NativeTests(unittest.TestCase):
                         (81, 34, 177, "Previous track"),
                     ]:
                         start = len(result)
-                        for _ in range(3):
+                        for _ in range(2):
                             tap(scan, vk)
                         self.assertIn(action, worker.events.get(timeout=2)[1])
                         self.assertEqual(

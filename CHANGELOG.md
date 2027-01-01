@@ -1,3 +1,7 @@
+# 0.9.14 · Double press for track navigation
+
+Double-press G3 for Next and G4 for Previous. Single presses and holds still adjust volume.
+
 # 0.9.13 · Player controls and saved startup
 
 Added a startup checkbox, remembered background detection, player-specific shortcuts, Windows session skip requests and a 450 ms gap for media taps.

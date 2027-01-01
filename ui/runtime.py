@@ -403,7 +403,7 @@ class Runtime:
             description = (
                 "Documents • Copy (double press to paste) / Redo / Undo"
                 + chr(10)
-                + "Media taps • Play/pause / Volume up / Volume down\nHold G3 to raise volume or G4 to lower it.\nTriple tap G3 for next or G4 for previous."
+                + "Media taps • Play/pause / Volume up / Volume down\nHold G3 to raise volume or G4 to lower it.\nDouble tap G3 for next or G4 for previous."
                 + chr(10)
                 + "Other apps • "
                 + self.c["active"]

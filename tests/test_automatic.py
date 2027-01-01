@@ -67,16 +67,16 @@ class VolumeTests(unittest.TestCase):
             self.assertEqual(self.v.update(400, hwnd, media), [])
             self.assertIsNone(self.v.scan)
 
-    def test_triples(self):
+    def test_doubles(self):
         for scan, action in [(80, "Next track"), (81, "Previous track")]:
             self.assertEqual(
-                self.tap(scan, 0) + self.tap(scan, 200) + self.tap(scan, 400), [(scan, action)]
+                self.tap(scan, 0) + self.tap(scan, 200), [(scan, action)]
             )
             self.assertEqual(self.v.update(1000, 1, True), [])
 
-    def test_double_and_mixed(self):
-        self.assertEqual(self.tap(80, 0) + self.tap(80, 200), [])
-        self.assertEqual(self.tap(81, 300), [(80, "Volume up")] * 2)
+    def test_mixed_and_slow(self):
+        self.assertEqual(self.tap(80, 0), [])
+        self.assertEqual(self.tap(81, 300), [(80, "Volume up")])
         self.assertEqual(self.v.update(810, 1, True), [(81, "Volume down")])
         self.assertEqual(self.tap(80, 700) + self.tap(80, 1250), [(80, "Volume up")])
 
