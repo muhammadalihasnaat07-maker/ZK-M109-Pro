@@ -1,4 +1,4 @@
-# ZK-M109 Pro · 0.9.10
+# ZK-M109 Pro · 0.9.11
 
 ## Auto switch for G2, G3 and G4
 
@@ -10,7 +10,7 @@ Exit the previous version from its tray icon. Extract into a fresh folder and op
 | VLC, Spotify, Windows Media Player, recognized media tabs and optional background playback | Play/pause | System volume up | System volume down |
 | Other apps | Selected profile | Selected profile | Selected profile |
 
-**Media only** — Tap G3 to raise the volume once or G4 to lower it once. Hold G3 to raise the volume continuously or G4 to lower it. Repeating starts after 0.4 seconds and continues every 0.12 seconds until release. Taps act on release. This also affects the matching keypad keys.
+**Media only** — Tap G3 to raise the volume once or G4 to lower it once. Hold G3 to raise the volume continuously or G4 to lower it. Repeating starts after 0.4 seconds and continues every 0.12 seconds until release. Triple-tap G3 for Next track or G4 for Previous track. Leave less than 0.3 seconds between release and the next press. Single and double taps take effect about 0.3 seconds after the last release. Triple taps skip without changing volume. The player must support Windows track commands for music or video playlists. This also affects the matching keypad keys.
 
 Documents take priority over background playback. Uncheck **Use Media during background playback** before starting to use only foreground detection. Windows media sessions are checked locally. Players must publish playback status for background detection. After a pause you have about six seconds to resume before fallback, unless the media window remains active. Playback controls target Windows' media session. Browser matching uses common title strings including YouTube and Google Docs, so custom or localized titles may be missed or misclassified. Window titles are never saved. The app checks focus about every 200 ms.
 

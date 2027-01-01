@@ -287,13 +287,26 @@ class NativeTests(unittest.TestCase):
 
                 worker.auto = (plans(cfg, direct_plan(cfg)), None)
                 with patch.object(self.win, "active_category", return_value="Media"):
-                    for flag in (0, 128):
-                        packet = C.create_string_buffer(struct.pack("<4I", 40, 80, flag, 0))
-                        self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
-                    self.assertIn("Volume up", worker.events.get(timeout=2)[1])
-                    self.assertEqual(struct.unpack_from("<H", result[5], 8)[0], 175)
                     from threading import Event
 
+                    def tap(scan, vk):
+                        for flag in (0, 128):
+                            packet = C.create_string_buffer(struct.pack("<4I", vk, scan, flag, 0))
+                            self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
+
+                    for scan, vk, value, action in [
+                        (80, 40, 176, "Next track"),
+                        (81, 34, 177, "Previous track"),
+                    ]:
+                        start = len(result)
+                        for _ in range(3):
+                            tap(scan, vk)
+                        self.assertIn(action, worker.events.get(timeout=2)[1])
+                        self.assertEqual(
+                            [struct.unpack_from("<H", buf, 8)[0] for buf in result[start:]],
+                            [value, value],
+                        )
+                    start = len(result)
                     armed = Event()
                     stopped = Event()
                     self.u.SetTimer.side_effect = lambda *args: armed.set() or 123
@@ -310,7 +323,8 @@ class NativeTests(unittest.TestCase):
                         self.assertEqual(cb(0, 257, C.addressof(packet)), 1)
                         self.assertTrue(stopped.wait(1))
                         self.assertEqual(
-                            [struct.unpack_from("<H", buf, 8)[0] for buf in result[7:]], [175] * 4
+                            [struct.unpack_from("<H", buf, 8)[0] for buf in result[start:]],
+                            [175] * 4,
                         )
             finally:
                 worker.close()

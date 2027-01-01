@@ -39,28 +39,43 @@ class Automatic(unittest.TestCase):
 
 
 class VolumeTests(unittest.TestCase):
-    def test_taps_and_holds(self):
+    def setUp(self):
         from core.direct import MediaVolume
 
-        v = MediaVolume()
-        for scan, tap, hold in [(80, "Volume up", "Volume up"), (81, "Volume down", "Volume down")]:
-            v.press(scan, 1, 0)
-            self.assertIsNone(v.update(350, 1, True))
-            self.assertEqual(v.update(399, 1, True, True), tap)
-            v.press(scan, 1, 0)
-            self.assertEqual(v.update(400, 1, True), hold)
-            self.assertIsNone(v.update(519, 1, True))
-            self.assertEqual(v.update(520, 1, True), hold)
-            self.assertIsNone(v.update(540, 1, True, True))
-            self.assertIsNone(v.update(900, 1, True))
-            v.press(scan, 1, 0)
-            self.assertEqual(v.update(401, 1, True, True), hold)
+        self.v = MediaVolume()
+
+    def tap(self, scan, t):
+        return self.v.press(scan, 1, t) + self.v.update(t + 60, 1, True, True)
+
+    def test_taps_and_holds(self):
+        v = self.v
+        for scan, action in [(80, "Volume up"), (81, "Volume down")]:
+            out = [(scan, action)]
+            self.assertEqual(self.tap(scan, 0), [])
+            self.assertEqual(v.update(359, 1, True), [])
+            self.assertEqual(v.update(360, 1, True), out)
+            v.press(scan, 1, 500)
+            self.assertEqual(v.update(900, 1, True), out)
+            self.assertEqual(v.update(1019, 1, True), [])
+            self.assertEqual(v.update(1020, 1, True), out)
+            self.assertEqual(v.update(1050, 1, True, True), [])
+            self.assertEqual(v.update(1400, 1, True), [])
 
     def test_volume_cancel(self):
-        from core.direct import MediaVolume
-
-        v = MediaVolume()
         for hwnd, media in [(2, True), (1, False)]:
-            v.press(80, 1, 0)
-            self.assertIsNone(v.update(500, hwnd, media))
-            self.assertIsNone(v.update(600, 1, True, True))
+            self.tap(80, 0)
+            self.assertEqual(self.v.update(400, hwnd, media), [])
+            self.assertIsNone(self.v.scan)
+
+    def test_triples(self):
+        for scan, action in [(80, "Next track"), (81, "Previous track")]:
+            self.assertEqual(
+                self.tap(scan, 0) + self.tap(scan, 200) + self.tap(scan, 400), [(scan, action)]
+            )
+            self.assertEqual(self.v.update(1000, 1, True), [])
+
+    def test_double_and_mixed(self):
+        self.assertEqual(self.tap(80, 0) + self.tap(80, 200), [])
+        self.assertEqual(self.tap(81, 300), [(80, "Volume up")] * 2)
+        self.assertEqual(self.v.update(660, 1, True), [(81, "Volume down")])
+        self.assertEqual(self.tap(80, 700) + self.tap(80, 1100), [(80, "Volume up")])

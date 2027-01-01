@@ -1,3 +1,7 @@
+# 0.9.11 · Media playlist controls
+
+Triple-tap G3 for next or G4 for previous. Volume taps wait 300 ms for another press.
+
 # 0.9.10 · Media volume direction
 
 G3 raises volume and G4 lowers it for both taps and holds.

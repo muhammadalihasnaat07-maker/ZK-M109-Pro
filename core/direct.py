@@ -55,31 +55,68 @@ class ScanFilter:
 
 
 class MediaVolume:
-    """Send a single step on tap or repeat in the same direction while held."""
+    """Wait for a third tap before committing volume steps."""
 
     delay = 400
     interval = 120
+    gap = 300
 
     def __init__(self):
         self.scan = None
+        self.down = False
+        self.count = 0
+
+    def steps(self):
+        result = [(self.scan, "Volume up" if self.scan == 80 else "Volume down")] * self.count
+        self.count = 0
+        return result
 
     def press(self, scan, hwnd, timestamp):
+        result = []
+        if self.scan is not None:
+            if hwnd != self.hwnd:
+                self.count = 0
+            elif scan != self.scan or timestamp >= self.due:
+                result = self.steps()
         self.scan = scan
         self.hwnd = hwnd
+        self.down = True
         self.due = timestamp + self.delay
         self.repeated = False
+        return result
 
     def update(self, timestamp, hwnd, media, release=False):
         scan = self.scan
         if scan is None or hwnd != self.hwnd or not media:
             self.scan = None
-            return None
-        if release:
+            self.down = False
+            self.count = 0
+            return []
+        if not self.down:
+            if release or timestamp < self.due:
+                return []
+            result = self.steps()
             self.scan = None
+            return result
+        if release:
+            self.down = False
             if self.repeated:
-                return None
-        elif timestamp < self.due:
-            return None
+                self.scan = None
+                return []
+            self.count += 1
+            if timestamp < self.due:
+                if self.count == 3:
+                    self.count = 0
+                    self.scan = None
+                    return [(scan, "Next track" if scan == 80 else "Previous track")]
+                self.due = timestamp + self.gap
+                return []
+            result = self.steps()
+            self.scan = None
+            return result
+        if timestamp < self.due:
+            return []
         self.repeated = True
         self.due = timestamp + self.interval
-        return "Volume up" if scan == 80 else "Volume down"
+        self.count += 1
+        return self.steps()
