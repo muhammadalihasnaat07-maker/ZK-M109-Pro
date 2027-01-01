@@ -549,7 +549,7 @@ class Interface(unittest.TestCase):
             w.auto_start.click()
             self.assertTrue(w.enabled)
             for name, expected in [
-                ("Media", ["Play/pause", "Volume down", "Volume up"]),
+                ("Media", ["Play/pause", "Volume up", "Volume down"]),
                 ("Documents", ["Undo", "Redo", "Paste"]),
                 ("Base", ["Shortcut"] * 3),
             ]:

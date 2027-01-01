@@ -55,7 +55,7 @@ class ScanFilter:
 
 
 class MediaVolume:
-    """Defer the tap until release so a hold never steps the wrong way."""
+    """Send a single step on tap or repeat in the same direction while held."""
 
     delay = 400
     interval = 120
@@ -80,7 +80,6 @@ class MediaVolume:
                 return None
         elif timestamp < self.due:
             return None
-        long_press = timestamp >= self.due or self.repeated
         self.repeated = True
         self.due = timestamp + self.interval
-        return "Volume up" if (scan == 80) == long_press else "Volume down"
+        return "Volume up" if scan == 80 else "Volume down"

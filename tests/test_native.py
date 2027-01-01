@@ -290,8 +290,8 @@ class NativeTests(unittest.TestCase):
                     for flag in (0, 128):
                         packet = C.create_string_buffer(struct.pack("<4I", 40, 80, flag, 0))
                         self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
-                    self.assertIn("Volume down", worker.events.get(timeout=2)[1])
-                    self.assertEqual(struct.unpack_from("<H", result[5], 8)[0], 174)
+                    self.assertIn("Volume up", worker.events.get(timeout=2)[1])
+                    self.assertEqual(struct.unpack_from("<H", result[5], 8)[0], 175)
                     from threading import Event
 
                     armed = Event()

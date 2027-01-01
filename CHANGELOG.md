@@ -1,3 +1,7 @@
+# 0.9.10 · Media volume direction
+
+G3 raises volume and G4 lowers it for both taps and holds.
+
 # 0.9.9 · Media volume holds
 
 Hold G3 to raise volume or G4 to lower it. Short taps keep their existing directions.

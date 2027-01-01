@@ -19,7 +19,7 @@ class Automatic(unittest.TestCase):
     def test_actions(self):
         mapping = plans(defaults(), {})
         for name, expected in [
-            ("Media", [[179], [174], [175]]),
+            ("Media", [[179], [175], [174]]),
             ("Documents", [[17, 90], [17, 89], [17, 86]]),
         ]:
             for scan, keys in zip([79, 80, 81], expected):
@@ -43,7 +43,7 @@ class VolumeTests(unittest.TestCase):
         from core.direct import MediaVolume
 
         v = MediaVolume()
-        for scan, tap, hold in [(80, "Volume down", "Volume up"), (81, "Volume up", "Volume down")]:
+        for scan, tap, hold in [(80, "Volume up", "Volume up"), (81, "Volume down", "Volume down")]:
             v.press(scan, 1, 0)
             self.assertIsNone(v.update(350, 1, True))
             self.assertEqual(v.update(399, 1, True, True), tap)

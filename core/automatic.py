@@ -46,7 +46,7 @@ MEDIA = {
 BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"}
 RULES = {
     "Documents": ("Undo", "Redo", "Paste"),
-    "Media": ("Play/pause", "Volume down", "Volume up"),
+    "Media": ("Play/pause", "Volume up", "Volume down"),
 }
 
 
