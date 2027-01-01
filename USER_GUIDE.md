@@ -12,6 +12,14 @@ Choose Diagnostics → Set up arrows. Press and release the arrow nearest the ca
 
 Select Productivity. In Button Assignment check that Upper arrow uses Single → Forward and Lower arrow uses Single → Back. Apply any changes, then enable remapping. Shared Input affects other mice and matching keyboard keys. To test, visit three pages in the same browser tab and go back once using the browser toolbar. The upper arrow should take you forward and the lower arrow should return you. Original leaves Windows behavior unchanged.
 
+## Check the saved G-key actions
+
+G2, G3 and G4 often send keypad 1, 2 and 3. With Num Lock off these normally act like End, Down and Page Down. The editor now ignores these navigation keys on closed selectors. For one action per press choose Single. If the editor lists additional triggers, select Remove other triggers for this button only if you want to discard those mappings. Confirm the change.
+
+Select Apply and enable. Shared Input requires consent and also affects physical keypad keys and other mice. Open Check G2–G4. The dialog shows saved settings for the active profile. Press each mouse button separately while the dialog has focus. Mouse indicates receipt by Raw Input. Intercepted indicates that the global keyboard hook blocked the matching keypad signal in this test. The two indicators are independent and cannot prove the same device generated both. A suppressed signal may not appear in Raw Input. The check never executes the saved actions.
+
+Close the check and focus a regular non-elevated app to try the actual mapping. Diagnostics shows the last dispatched action. If you see Mouse alone, check that the sidebar says Shared Input ON. If an action is incorrect, verify the saved profile and use Set up G2–G4 to correct the order.
+
 ## Assignments
 
 Use the dashboard list or the labeled diagram. T marks the trigger, D the single DPI cycle, and the star the proposed lighting switch. Amber means no independent mapping. Blue indicates a recognized input path, subject to calibration. Green flashes indicate observed activity. Scroll arrows sit above and below the wheel.

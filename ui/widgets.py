@@ -16,8 +16,33 @@ def btn(title, fn, primary=False):
     return w
 
 
+class Selector(QComboBox):
+    """Mouse keypad navigation must not silently select a different binding."""
+
+    def keyPressEvent(self, event):
+        if event.modifiers() & Qt.KeypadModifier and event.key() in (
+            Qt.Key_End,
+            Qt.Key_Down,
+            Qt.Key_PageDown,
+            Qt.Key_Left,
+            Qt.Key_1,
+            Qt.Key_2,
+            Qt.Key_3,
+            Qt.Key_4,
+        ):
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def wheelEvent(self, event):
+        if self.view().isVisible():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
+
+
 def combo(items):
-    w = QComboBox()
+    w = Selector()
     w.addItems(list(items))
     w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     w.setMinimumContentsLength(8)

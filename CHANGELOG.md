@@ -1,3 +1,7 @@
+# 0.9.3 · G-key assignment and testing
+
+Protected dropdowns against keypad navigation and accidental wheel changes. Added Apply and enable, optional confirmed removal of competing triggers and a G-key check that pauses output. Diagnostics displays the intercepted keypad signal alongside the dispatched action.
+
 # 0.9.2 · Back and Forward
 
 Fixed swapped Raw Input arrow labels. Both input paths now use XButton1 for Back and XButton2 for Forward. Diagnostics includes a guided physical arrow check that preserves profiles and G-key settings.

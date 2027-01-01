@@ -1,6 +1,6 @@
-# Test report · source preview 0.9.2
+# Test report · source preview 0.9.3
 
-**46 tests passed on Linux x86-64** using offscreen Qt, CPython 3.12.14 and PySide6 Essentials 6.8.3. Tests include XButton1/2 press and release agreement across simulated Raw Input and hooks, Back and Forward output, both arrow calibration orders, legacy profile migration, calibration, duplicate rejection, explicit consent, injected output routing via mocks and editing while enabled. Run run_tests.bat on Windows to repeat the automated suite. The tests do not install hooks, write Windows settings or send real input.
+**51 tests passed on Linux x86-64** using offscreen Qt, CPython 3.12.14 and PySide6 Essentials 6.8.3. New checks cover both Num Lock states, dedicated navigation keys, dropdown protection, consent, trigger cleanup, paused output during the G-key check and restored output afterwards. Tests include XButton1/2 press and release agreement across simulated Raw Input and hooks, Back and Forward output, both arrow calibration orders, legacy profile migration, calibration, duplicate rejection, explicit consent, injected output routing via mocks and editing while enabled. Run run_tests.bat on Windows to repeat the automated suite. The tests do not install hooks, write Windows settings or send real input.
 
 | Test group | Coverage |
 |---|---|

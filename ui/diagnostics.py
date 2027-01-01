@@ -27,6 +27,63 @@ class Graph(QWidget):
         p.end()
 
 
+class KeyCheck(QDialog):
+    """A non-executing view of Raw Input and the shared keypad hook."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.setWindowTitle("Check G2–G4")
+        self.setMinimumWidth(500)
+        self.intercepted = set()
+        self.received = set()
+        self.rows = {}
+        content = []
+        for b in SIDE_KEYS:
+            signal = app.c["signals"].get(b)
+            status = label("Waiting", "muted")
+            self.rows[b] = (signal, status)
+            content.append(
+                box(
+                    label(f"{b}   /   {signal or 'Not calibrated'}", "sub"),
+                    label(summary(app.c, b)),
+                    status,
+                    card=True,
+                )
+            )
+        mode = (
+            "Shared Input ON • Press G2, G3 and G4 on the mouse. The hook also sees physical keypad keys."
+            if app.enabled
+            else "Remapping OFF • Detection only. Close this check and choose Apply and enable to test interception."
+        )
+        QVBoxLayout(self).addWidget(
+            box(
+                label(app.c["active"] + "   /   Saved actions", "title"),
+                mode,
+                *content,
+                "Actions are paused here. Mouse means the selected device sent a signal. Intercepted means the shared hook blocked the keypad key. Close to resume.",
+                btn("Close", self.accept, True),
+            )
+        )
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.update_rows)
+        self.timer.start(80)
+
+    def raw(self, signal, button):
+        self.received.add(signal)
+
+    def update_rows(self):
+        for signal, status in self.rows.values():
+            parts = []
+            if signal in self.received:
+                parts.append("Mouse")
+            if signal in self.intercepted:
+                parts.append("Intercepted")
+            message = "   •   ".join(parts) or "Waiting"
+            if message != status.text():
+                status.setText(message)
+
+
 class Diagnostics(QFrame):
     def __init__(self, app):
         super().__init__()
@@ -74,7 +131,7 @@ class Diagnostics(QFrame):
                         btn("Clear", self.clear),
                         btn("Export", self.export),
                     ),
-                    self.last_action,
+                    row(self.last_action, btn("Check G2–G4", self.check_keys)),
                     self.view,
                     card=True,
                 ),
@@ -174,6 +231,29 @@ class Diagnostics(QFrame):
             self.wizard = None
             self.candidate = signal
             self.detect.setText("Received   •   " + SIGNAL_NAMES.get(signal, signal))
+
+    def check_keys(self):
+        app = self.app
+        check(app.device, "Select the connected mouse first.")
+        check(
+            not app.studio.rec and not app.player.rows, "Finish recording or stop playback first."
+        )
+        check(
+            not app.enabled
+            or (
+                not app.gesture.down and not app.gesture.pending and not app.queue and not app.held
+            ),
+            "Release all buttons and wait for pending actions.",
+        )
+        d = KeyCheck(app)
+        app.key_test = d
+        try:
+            d.exec()
+        finally:
+            app.key_test = None
+            app.key_test_down.clear()
+            d.timer.stop()
+            d.deleteLater()
 
     def side_wizard(self, arrows=False):
         labels = ARROWS if arrows else SIDE_KEYS

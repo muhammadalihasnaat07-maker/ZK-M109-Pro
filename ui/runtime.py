@@ -17,6 +17,9 @@ class Runtime:
         self.gesture = None
         self.temporary = None
         self.queue = []
+        self.key_test = None
+        self.key_test_down = set()
+        self.last_key_route = {}
         self.held = {}
         self.player = Player(lambda k, v: win.output(k, v))
         self.clock = QTimer(self)
@@ -130,6 +133,15 @@ class Runtime:
     def observe(self, s, down, desc):
         b = self.physical(s)
         self.diag.event_input(b or "Unknown", down, desc, s)
+        if down and s in SIGNALS[7:]:
+            if self.key_test is not None:
+                self.key_test.raw(s, b)
+            elif not self.enabled:
+                self.diag.last_action.setText(
+                    f"{b or s} • Remapping OFF. Use Apply and enable in Button Assignment."
+                )
+            elif b and not self.gesture.p.get(b) and not list(self.gesture.pairs(b)):
+                self.diag.last_action.setText(f"{b} • No active assignment. Windows receives {s}.")
         if b and (self.mouse.isVisible() or self.mapmouse.isVisible()):
             for m in (self.mouse, self.mapmouse):
                 if down:
@@ -173,6 +185,17 @@ class Runtime:
                     now(), "Wheel" if s in MOUSE[5:] else k + (" down" if down else " up"), vk or s
                 )
             return False
+        if self.key_test is not None:
+            # Test only inside the focused dialog. Never execute actions while testing.
+            if not down and s in self.key_test_down:
+                self.key_test_down.discard(s)
+                return True
+            if down and s in SIGNALS[7:] and win.app_foreground():
+                if s not in self.key_test_down:
+                    self.key_test_down.add(s)
+                    self.key_test.intercepted.add(s)
+                return True
+            return False
         if not self.enabled or not s:
             return False
         b = self.physical(s)
@@ -186,6 +209,8 @@ class Runtime:
         t = now()
         used = self.gesture.event(b, down, t)
         if used:
+            if down and s in SIGNALS[7:]:
+                self.last_key_route[b] = s
             if s.startswith("Scroll"):
                 self.gesture.event(b, False, t)
             self.clock.start() if not self.clock.isActive() else None
@@ -228,6 +253,7 @@ class Runtime:
         if self.enabled:
             self.stop()
             return
+        check(self.key_test is None, "Close the G-key check first.")
         self.ready()
         check(self.shared, "Choose Shared Input explicitly in Settings. Mouse Only monitors input.")
         check(self.device, "Connect and select the mouse first.")
@@ -247,6 +273,9 @@ class Runtime:
 
     def stop(self):
         self.enabled = False
+        if self.key_test is not None:
+            self.key_test.reject()
+        self.last_key_route.clear()
         self.queue.clear()
         self.gesture = None
         self.temporary = None
@@ -301,10 +330,13 @@ class Runtime:
             self.stop()
 
     def run_action(self, b, k, v):
-        self.diag.last_action.setText(f"Last action   •   {b}   /   {k}")
+        route = self.last_key_route.get(b)
+        text = k + (" " + v if k == "Shortcut" else "")
+        self.diag.last_action.setText(f"{self.c['active']}   •   {b}   /   {text}")
         if self.c["notify"]:
             self.tray.showMessage(b, k, QSystemTrayIcon.Information, 800)
         if k == "Disable":
+            self.diag.last_action.setText(f"{b} • Input suppressed by Disable")
             return
         if k == "Macro":
             self.play(b, self.c["macros"][v], now())
@@ -331,6 +363,10 @@ class Runtime:
             os.startfile(v)
         else:
             perform(k, v, win.output)
+        if route and self.enabled:
+            self.diag.last_action.setText(
+                f"{route} intercepted   •   {b}   →   {text}   •   {self.c['active']}"
+            )
 
     def hot(self, i):
         if i == 3:

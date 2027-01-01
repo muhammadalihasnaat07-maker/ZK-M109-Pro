@@ -208,3 +208,99 @@ class Interface(unittest.TestCase):
     def test_arrow_duplicate_rejected(self):
         with self.assertRaises(ValueError):
             arrow_layout(defaults(), ["Upper arrow"] * 2)
+
+    def test_keypad_navigation_cannot_change_editor(self):
+        w = self.w
+        w.activate("Gaming")
+        w.pick("G2")
+        for selector in (w.act, w.trigger, w.buttons, w.active):
+            selector.setFocus()
+            before = selector.currentText()
+            for key in [Qt.Key_End, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_1, Qt.Key_2, Qt.Key_3]:
+                QTest.keyClick(selector, key, Qt.KeypadModifier)
+                self.assertEqual(before, selector.currentText())
+        self.assertEqual(w.target(), ("G2", "Single"))
+        self.assertEqual(w.arg.currentText(), "Q")
+
+    def test_remove_other_triggers(self):
+        w = self.w
+        c = deepcopy(w.c)
+        c["active"] = "Gaming"
+        p = c["profiles"]["Gaming"]
+        p["G2"]["Release"] = ["Paste", ""]
+        p["G3"]["Combo G2"] = ["Copy", ""]
+        w.commit(c)
+        w.pick("G2")
+        self.assertFalse(w.only.isHidden())
+        w.only.setChecked(True)
+        w.act.setCurrentText("Mute")
+        with patch("ui.window.ask", return_value=False):
+            w.assign()
+            self.assertIn("Release", w.c["profiles"]["Gaming"]["G2"])
+        with patch("ui.window.ask", return_value=True):
+            w.assign()
+        result = w.c["profiles"]["Gaming"]
+        self.assertEqual(result["G2"], {"Single": ["Mute", ""]})
+        self.assertNotIn("Combo G2", result["G3"])
+        self.assertIn("Single", result["G3"])
+
+    def test_interception_check_and_resume(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Gaming")
+        w.pick("G2")
+        w.act.setCurrentText("Copy")
+        w.native = MagicMock(ids=[104])
+        seen = []
+        with patch("ui.window.ask", return_value=True), patch("ui.runtime.win", create=True) as api:
+            w.apply_on.click()
+            self.assertTrue(w.enabled)
+            api.app_foreground.return_value = True
+
+            def simulate():
+                d = w.key_test
+                try:
+                    for i, b in enumerate(SIDE_KEYS, 1):
+                        s = f"Pad{i}"
+                        for down in (True, False):
+                            seen.append(w.input_event(s, down, f"VK{96+i}"))
+                            w.observe(s, down, "test")
+                    d.update_rows()
+                    seen.extend([d.rows[b][1].text() for b in SIDE_KEYS])
+                    w.tick()
+                finally:
+                    d.accept()
+
+            QTimer.singleShot(30, simulate)
+            w.diag.check_keys()
+            self.assertEqual(seen, [True] * 6 + ["Mouse   •   Intercepted"] * 3)
+            api.output.assert_not_called()
+            self.assertTrue(w.enabled)
+            self.assertIsNone(w.key_test)
+            api.app_foreground.return_value = False
+            for down in (True, False):
+                self.assertTrue(w.input_event("Pad1", down, "VK35"))
+            w.tick()
+            self.assertEqual(
+                [c.args for c in api.output.call_args_list],
+                [
+                    ("Key down", "VK17"),
+                    ("Key down", "VK67"),
+                    ("Key up", "VK67"),
+                    ("Key up", "VK17"),
+                ],
+            )
+            self.assertIn("G2", w.diag.last_action.text())
+            self.assertIn("Copy", w.diag.last_action.text())
+
+    def test_apply_enable_declined(self):
+        w = self.w
+        w.activate("Gaming")
+        w.pick("G3")
+        w.act.setCurrentText("Scroll down")
+        with patch("ui.window.ask", return_value=False):
+            w.apply_on.click()
+        self.assertFalse(w.enabled)
+        self.assertEqual(w.c["profiles"]["Gaming"]["G3"]["Single"], ["Scroll down", ""])

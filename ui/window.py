@@ -59,7 +59,7 @@ class Window(QMainWindow, Runtime):
             None,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.2   /   Windows x64", "muted"),
+            label("v0.9.3   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -175,13 +175,16 @@ class Window(QMainWindow, Runtime):
         self.arg.setEditable(True)
         self.recKey = QKeySequenceEdit()
         self.recKey.setMaximumSequenceLength(1)
-        self.recKey.editingFinished.connect(self.shortcut)
+        self.recKey.keySequenceChanged.connect(self.shortcut)
         self.browse = row(
             btn("File or app", lambda: self.arg.setEditText(QFileDialog.getOpenFileName(self)[0])),
             btn("Folder", lambda: self.arg.setEditText(QFileDialog.getExistingDirectory(self))),
         )
         self.desc = label("", "muted")
         self.applybtn = btn("Apply assignment", self.assign, True)
+        self.apply_on = btn("Apply and enable", lambda: self.assign(enable=True), True)
+        self.only = QCheckBox("Remove other triggers for this button")
+        self.conflicts = label("", "muted")
         for w in [self.trigger, self.buttons, self.partner]:
             w.currentIndexChanged.connect(self.binding)
         self.act.currentIndexChanged.connect(self.args)
@@ -195,7 +198,10 @@ class Window(QMainWindow, Runtime):
             self.arg,
             self.recKey,
             self.browse,
-            self.applybtn,
+            self.conflicts,
+            self.only,
+            row(self.applybtn, self.apply_on),
+            btn("Check G2–G4", self.diag.check_keys),
             row(btn("Reset button", self.reset_button), btn("Calibrate", self.diag.calibrate)),
             None,
             card=True,
@@ -216,12 +222,15 @@ class Window(QMainWindow, Runtime):
         )
 
     def shortcut(self):
+        if self.act.currentText() != "Shortcut":
+            return
         s = self.recKey.keySequence().toString(QKeySequence.PortableText).replace("Meta", "Win")
         if s:
             self.arg.setEditText(s)
 
     def args(self):
         k = self.act.currentText()
+        self.recKey.clear()
         self.arg.clear()
         values = {
             "Macro": self.c["macros"],
@@ -265,9 +274,17 @@ class Window(QMainWindow, Runtime):
             + "  /  "
             + summary(c, b)
         )
-        self.applybtn.setEnabled(b in c["signals"] and c["active"] != "Original")
+        can_edit = b in c["signals"] and c["active"] != "Original"
+        self.applybtn.setEnabled(can_edit)
+        self.apply_on.setEnabled(can_edit)
+        self.only.setChecked(False)
+        conflicts = [key for key in p.get(b, {}) if key != t]
+        conflicts += ["Combo with " + key for key, rules in p.items() if "Combo " + b in rules]
+        self.only.setVisible(can_edit and bool(conflicts))
+        self.conflicts.setVisible(can_edit and bool(conflicts))
+        self.conflicts.setText("Also active on this button • " + ", ".join(conflicts))
 
-    def assign(self):
+    def assign(self, enable=False):
         c = deepcopy(self.c)
         b, t = self.target()
         p = c["profiles"][c["active"]]
@@ -284,6 +301,14 @@ class Window(QMainWindow, Runtime):
             )
         ):
             return
+        if self.only.isChecked():
+            if not ask(
+                self, "Remove all other triggers and combinations for " + b + " in this profile?"
+            ):
+                return
+            p.pop(b, None)
+            for rules in p.values():
+                rules.pop("Combo " + b, None)
         if k == "Original":
             p.get(b, {}).pop(t, None)
         else:
@@ -300,6 +325,8 @@ class Window(QMainWindow, Runtime):
         self.commit(c)
         if resume:
             self.toggle()
+        elif enable and k != "Original":
+            self.enable_from_ui()
         self.statusBar().showMessage(
             (
                 "Saved • Test in another app"
@@ -668,7 +695,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.2", "sub"),
+                label("ZK-M109 Pro   /   0.9.3", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",

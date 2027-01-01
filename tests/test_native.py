@@ -128,3 +128,19 @@ class NativeTests(unittest.TestCase):
             sent.clear()
             self.win.perform(action, "", self.win.output)
             self.assertEqual(sent, [(number, 128), (number, 256)])
+
+    def test_both_numlock_states_and_dedicated_keys(self):
+        with patch.object(C, "windll", MagicMock(), create=True) as dll:
+            dll.kernel32.GetModuleHandleW.return_value = 123
+            self.win.Native.listen(self.native, True)
+        cb = self.native.callbacks[0]
+        for i, nav in enumerate([35, 40, 34]):
+            for vk, extended in [(nav, 0), (97 + i, 0), (nav, 1)]:
+                for release in [0, 128]:
+                    packet = C.create_string_buffer(
+                        struct.pack("<4I", vk, 79 + i, extended | release, 0)
+                    )
+                    cb(0, 257 if release else 256, C.addressof(packet))
+                    self.app.input_event.assert_called_with(
+                        None if extended else f"Pad{i+1}", not release, "VK" + str(vk)
+                    )
