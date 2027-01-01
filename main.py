@@ -43,9 +43,11 @@ def main():
 
     sys.excepthook = error
     app.aboutToQuit.connect(w.shutdown)
-    w.show()
     w.attach()
-    if not w.store.path.exists():
+    hidden = "--tray" in sys.argv and w.tray.isVisible() and not w.store.error
+    if not hidden:
+        w.show()
+    if not hidden and not w.store.path.exists():
         QTimer.singleShot(100, w.wizard)
     return app.exec()
 

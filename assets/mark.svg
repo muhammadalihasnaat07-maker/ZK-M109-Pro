@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+ <linearGradient id="rim" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#62f8ff"/><stop offset=".47" stop-color="#2075ed"/><stop offset="1" stop-color="#3823a7"/></linearGradient>
+ <linearGradient id="ink" x1=".1" y1="0" x2=".7" y2="1"><stop stop-color="#193674"/><stop offset=".54" stop-color="#101839"/><stop offset="1" stop-color="#070a20"/></linearGradient>
+ <linearGradient id="bolt" x1=".3" y1="0" x2=".75" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#94fbff"/><stop offset=".7" stop-color="#12deff"/><stop offset="1" stop-color="#2d85ff"/></linearGradient>
+</defs>
+<rect x="5" y="5" width="246" height="246" rx="60" fill="url(#rim)"/>
+<rect x="11" y="11" width="234" height="234" rx="55" fill="url(#ink)"/>
+<path d="M36 148V87Q36 38 89 38H166Q219 38 219 87V109L198 130V90Q198 60 167 60H90Q57 60 57 90V128Z" fill="#2662c6" opacity=".55"/>
+<path d="M44 100L82 57H216L121 154H157L122 192H34L130 95H66Z" fill="#040924" transform="translate(0 8)"/>
+<path d="M44 100L82 57H216L121 154H157L122 192H34L130 95H66Z" fill="url(#bolt)"/>
+<path d="M176 137H218L166 192H126Z" fill="#7968ff"/>
+<path d="M44 100L82 57H216L208 65H85Z" fill="white"/>
+</svg>

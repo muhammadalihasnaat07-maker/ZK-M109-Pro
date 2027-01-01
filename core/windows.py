@@ -376,6 +376,7 @@ def startup(enable=None):
                     str(Path(sys.argv[0]).resolve()),
                 ]
             )
+            args.append("--tray")
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, subprocess.list2cmdline(args))
         elif enable == False:
             try:
@@ -449,12 +450,14 @@ def foreground_info():
     return exe, title
 
 
-def active_category(playing):
+def active_category(playing, games=None):
     from .automatic import category
 
     info = foreground_info()
     if info is None:
         return None
+    if games is not None:
+        return category(*info, playing, games) if info[0] else "Base"
     return category(*info, playing) if info[0] else "Base"
 
 
@@ -466,6 +469,7 @@ class DirectKeys:
         from queue import SimpleQueue
         from .direct import ScanFilter
 
+        self.games = None
         self.auto = None
         self.filter = ScanFilter(plan)
         self.events = SimpleQueue()
@@ -594,7 +598,8 @@ class DirectKeys:
                 if msg.message == 0x113 and doc_timer and msg.wParam == doc_timer:
                     _, playback = self.auto
                     document_input(
-                        active_category(playback and playback.playing()), U.GetForegroundWindow()
+                        active_category(playback and playback.playing(), self.games),
+                        U.GetForegroundWindow(),
                     )
                     continue
                 if msg.message in (release, 0x113):
@@ -609,7 +614,7 @@ class DirectKeys:
                     if not released and volume.down and scan not in self.filter.held:
                         continue
                     _, playback = self.auto
-                    media = active_category(playback and playback.playing()) == "Media"
+                    media = active_category(playback and playback.playing(), self.games) == "Media"
                     actions = volume.update(now(), U.GetForegroundWindow(), media, released)
                     if volume.scan is None:
                         U.KillTimer(None, C.c_size_t(timer))
@@ -624,7 +629,7 @@ class DirectKeys:
                 prefix = ""
                 if auto:
                     routes, playback = auto
-                    group = active_category(playback and playback.playing())
+                    group = active_category(playback and playback.playing(), self.games)
                     if (
                         not group
                         or msg.lParam != U.GetForegroundWindow()

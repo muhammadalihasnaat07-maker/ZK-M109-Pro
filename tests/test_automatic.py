@@ -69,9 +69,7 @@ class VolumeTests(unittest.TestCase):
 
     def test_doubles(self):
         for scan, action in [(80, "Next track"), (81, "Previous track")]:
-            self.assertEqual(
-                self.tap(scan, 0) + self.tap(scan, 200), [(scan, action)]
-            )
+            self.assertEqual(self.tap(scan, 0) + self.tap(scan, 200), [(scan, action)])
             self.assertEqual(self.v.update(1000, 1, True), [])
 
     def test_mixed_and_slow(self):
@@ -125,3 +123,14 @@ class PlayerRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await skip_session(manager, False))
         session.try_skip_previous_async.assert_awaited_once()
         session.try_skip_next_async.assert_awaited_once()
+
+
+class GamingTests(unittest.TestCase):
+    def test_game_priority_and_edits(self):
+        self.assertEqual(category("CS2.EXE", "", True), "Gaming")
+        self.assertEqual(category("foo.exe", "", True, {"foo.exe"}), "Gaming")
+        self.assertEqual(category("CS2.EXE", "", True, set()), "Media")
+        c = defaults()
+        c["profiles"]["Gaming"]["G4"]["Single"] = ["Shortcut", "Ctrl+R"]
+        self.assertEqual(plans(c, {})["Gaming"][81], ("G4", "Shortcut", "Ctrl+R"))
+        self.assertEqual(c["active"], "Original")

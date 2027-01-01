@@ -123,7 +123,11 @@ class Runtime:
     def save_auto_boot(self):
         write(
             self.auto_file,
-            dict(enabled=self.auto_boot.isChecked(), background=self.background_media.isChecked()),
+            dict(
+                enabled=self.auto_boot.isChecked(),
+                background=self.background_media.isChecked(),
+                games=sorted(self.games),
+            ),
         )
 
     def set_auto_boot(self, checked):
@@ -359,7 +363,7 @@ class Runtime:
     def refresh_auto(self):
         if not self.auto_routes or not self.direct:
             return
-        group = win.active_category(self.playback and self.playback.playing())
+        group = win.active_category(self.playback and self.playback.playing(), self.games)
         if group:
             self.auto_group = group
             self.direct.filter.plan = self.auto_routes[group]
@@ -376,6 +380,7 @@ class Runtime:
             f"Active / last used • {name}    |    Fallback • {self.c['active']}" + note
         )
         self.modeinfo.setText(f"Auto • ON  /  {name}")
+        self.tray.setToolTip("ZK-M109 Pro • " + name)
 
     def start_direct(self, automatic=False, from_boot=False):
         from core.direct import direct_plan
@@ -401,7 +406,8 @@ class Runtime:
         if automatic:
             heading = "Start automatic G2–G4 switching?"
             description = (
-                "Documents • Copy (double press to paste) / Redo / Undo"
+                self.game_summary.text()
+                + "\nDocuments • Copy (double press to paste) / Redo / Undo"
                 + chr(10)
                 + "Media taps • Play/pause / Volume up / Volume down\nHold G3 to raise volume or G4 to lower it.\nDouble tap G3 for next or G4 for previous."
                 + chr(10)
@@ -433,6 +439,7 @@ class Runtime:
             self.auto_group = "Base"
             self.auto_routes = routes
             self.playback = Playback() if self.background_media.isChecked() else None
+            self.direct.games = self.games
             self.direct.auto = (routes, self.playback)
             self.auto_timer.start()
         self.direct_timer.start()
@@ -585,6 +592,7 @@ class Runtime:
         self.state()
 
     def state(self):
+        self.tray.setToolTip("ZK-M109 Pro")
         if self.native:
             registered = 104 in self.native.ids
             self.stopkey.setText(

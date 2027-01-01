@@ -629,3 +629,21 @@ class Interface(unittest.TestCase):
         w.resume_auto()
         self.assertFalse(w.enabled)
         self.assertIn("Emergency", w.auto_label.text())
+
+    def test_game_editor(self):
+        w = self.w
+        old = w.c["active"]
+
+        def edit():
+            d = QApplication.activeModalWidget()
+            QTimer.singleShot(500, d, d.reject)
+            d.findChildren(QComboBox)[0].setCurrentText("Ctrl+R")
+            d.findChild(QListWidget).addItem("examplegame.exe")
+            next(b for b in d.findChildren(QPushButton) if b.text() == "Save Gaming").click()
+
+        QTimer.singleShot(30, edit)
+        w.edit_games()
+        self.assertEqual(w.c["active"], old)
+        self.assertEqual(w.c["profiles"]["Gaming"]["G2"]["Single"], ["Shortcut", "Ctrl+R"])
+        self.assertIn("examplegame.exe", read(w.auto_file)["games"])
+        self.assertIn("Ctrl+R", w.game_summary.text())

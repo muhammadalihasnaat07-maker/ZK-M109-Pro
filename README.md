@@ -1,4 +1,10 @@
-# ZK-M109 Pro · 0.9.14
+# ZK-M109 Pro · 0.9.15
+
+## Gaming and tray startup
+
+In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch uses Single bindings only.
+
+Choose Start with Windows in Settings and save. Signing in launches the app in the notification area. Click the Z icon to open the window, or right-click for Show, Emergency stop and Exit. Windows controls whether the icon appears inside the overflow menu. Manual launches open the window. Enable the separate profile switching option below to apply mappings at sign-in.
 
 ## Remember automatic switching
 

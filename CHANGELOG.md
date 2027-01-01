@@ -1,3 +1,7 @@
+# 0.9.15 · Gaming and tray startup
+
+Edit Gaming shortcuts and executable names in Profiles. Windows sign-in launches to the notification area. The installer, shortcuts and tray use the new icon.
+
 # 0.9.14 · Double press for track navigation
 
 Double-press G3 for Next and G4 for Previous. Single presses and holds still adjust volume.

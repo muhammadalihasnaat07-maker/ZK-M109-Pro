@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.14   /   Windows x64", "muted"),
+            label("v0.9.15   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -381,6 +381,107 @@ class Window(QMainWindow, Runtime):
                 m.pop("Combo " + b, None)
             self.commit(c)
 
+    def update_game_label(self):
+        values = []
+        for button in SIDE_KEYS:
+            kind, value = (
+                self.c["profiles"]["Gaming"].get(button, {}).get("Single", ("Original", ""))
+            )
+            values.append(value if kind == "Shortcut" else kind)
+        self.game_summary.setText(
+            "Gaming    •    " + "   /   ".join(values) + f"    •    {len(self.games)} games"
+        )
+
+    def edit_games(self):
+        from core.automatic import DEFAULT_GAMES
+        from core.direct import direct_plan
+
+        d = QDialog(self)
+        d.setWindowTitle("Edit Gaming")
+        d.resize(570, 545)
+        layout = QVBoxLayout(d)
+        layout.addWidget(label("Gaming shortcuts", "sub"))
+        layout.addWidget(
+            label(
+                "Choose an action or type a shortcut like Ctrl+R. Gaming takes priority over background music.",
+                "muted",
+            )
+        )
+        fields = {}
+        actions = ["Original", "Disable", *CLICKS, "Double click", *PRESETS]
+        for b in SIDE_KEYS:
+            kind, value = self.c["profiles"]["Gaming"].get(b, {}).get("Single", ("Original", ""))
+            field = combo(actions + list(KEYS))
+            field.setEditable(True)
+            field.setInsertPolicy(QComboBox.NoInsert)
+            field.setCurrentText(value if kind == "Shortcut" else kind)
+            field.setMinimumWidth(280)
+            fields[b] = field
+            layout.addWidget(row(label(b, "sub"), field))
+        games = QListWidget()
+        games.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        games.setSortingEnabled(True)
+        games.addItems(sorted(self.games))
+
+        def add():
+            files, _ = QFileDialog.getOpenFileNames(
+                d, "Select game executables", "", "Windows apps (*.exe)"
+            )
+            for path in files:
+                name = Path(path).name.casefold()
+                if name.endswith(".exe") and not games.findItems(name, Qt.MatchExactly):
+                    games.addItem(name)
+
+        def remove():
+            for item in games.selectedItems():
+                games.takeItem(games.row(item))
+
+        def reset():
+            games.clear()
+            games.addItems(sorted(DEFAULT_GAMES))
+
+        layout.addWidget(
+            label(
+                "Match the game executable, including its .exe ending. Files are never launched.",
+                "muted",
+            )
+        )
+        layout.addWidget(games)
+        layout.addWidget(
+            row(btn("Add game", add), btn("Remove selected", remove), btn("Default list", reset))
+        )
+        warning = label("", "muted")
+        layout.addWidget(warning)
+
+        def save():
+            c = deepcopy(self.c)
+            profile = c["profiles"]["Gaming"]
+            try:
+                for b, field in fields.items():
+                    value = field.currentText().strip()
+                    if value == "Original":
+                        profile.get(b, {}).pop("Single", None)
+                    else:
+                        profile.setdefault(b, {})["Single"] = (
+                            [value, ""] if value in actions else ["Shortcut", value]
+                        )
+                validate(c)
+                direct_plan(dict(c, active="Gaming"), allow_empty=True)
+            except ValueError as exc:
+                warning.setText(str(exc))
+                return
+            resume = bool(self.auto_routes)
+            self.commit(c)
+            self.games = frozenset(games.item(i).text() for i in range(games.count()))
+            self.save_auto_boot()
+            self.update_game_label()
+            d.accept()
+            if resume:
+                self.start_direct(automatic=True, from_boot=self.auto_boot.isChecked())
+
+        layout.addWidget(row(None, btn("Cancel", d.reject), btn("Save Gaming", save, True)))
+        d.exec()
+
     def profiles(self):
         self.auto_label = label("Off • The selected profile is your fallback.", "muted")
         self.background_media = QCheckBox("Use Media during background playback")
@@ -391,6 +492,17 @@ class Window(QMainWindow, Runtime):
             check(type(pref) == dict)
         except Exception:
             pref = {}
+        from core.automatic import DEFAULT_GAMES
+
+        saved = pref.get("games")
+        self.games = (
+            frozenset(
+                x.casefold() for x in saved if isinstance(x, str) and x.lower().endswith(".exe")
+            )
+            if isinstance(saved, list)
+            else DEFAULT_GAMES
+        )
+        self.game_summary = label("", "muted")
         self.background_media.setChecked(pref.get("background") is not False)
         self.auto_boot.setChecked(pref.get("enabled") is True)
         self.auto_boot.clicked.connect(self.set_auto_boot)
@@ -409,6 +521,7 @@ class Window(QMainWindow, Runtime):
                 "Media taps    •    Play/pause     /     Volume up     /     Volume down",
                 "Hold 0.4 s    •    G3 raises volume    /    G4 lowers volume    •    Release to stop",
                 "Documents    •    Copy (double press to paste)    /    Redo    /    Undo",
+                row(self.game_summary, btn("Edit Gaming", self.edit_games)),
                 self.auto_boot,
                 self.background_media,
                 self.auto_label,
@@ -630,7 +743,7 @@ class Window(QMainWindow, Runtime):
                 "Light theme",
                 "Minimize and close to tray",
                 "Action notifications",
-                "Start with Windows",
+                "Start with Windows • Open in system tray",
             ]
         ]
         self.startup = self.options[-1]
@@ -806,7 +919,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.14", "sub"),
+                label("ZK-M109 Pro   /   0.9.15", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
@@ -869,6 +982,7 @@ class Window(QMainWindow, Runtime):
             self.state()
 
     def refresh(self):
+        self.update_game_label()
         c = self.c
         self.setStyleSheet(theme(c["light"]))
         self.active.clear()

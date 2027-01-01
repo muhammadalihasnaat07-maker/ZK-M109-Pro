@@ -1,9 +1,26 @@
 """Session-only profiles. No application titles or playback metadata are saved."""
 
-from .direct import SCANS
+from .direct import SCANS, direct_plan
 from .model import SIDE_KEYS, PRESETS, chord, check
 from threading import Event, Thread
 import time
+
+DEFAULT_GAMES = frozenset(
+    "cs2.exe dota2.exe gta5.exe gta5_enhanced.exe rocketleague.exe rocketleague_x64.exe valorant-win64-shipping.exe fortniteclient-win64-shipping.exe r5apex.exe leagueoflegends.exe".split()
+) | {
+    "league of legends.exe",
+    "tslgame.exe",
+    "minecraft.windows.exe",
+    "robloxplayerbeta.exe",
+    "eldenring.exe",
+    "cyberpunk2077.exe",
+    "overwatch.exe",
+    "rainbowsix.exe",
+    "cod.exe",
+    "forzahorizon5.exe",
+    "witcher3.exe",
+    "rdr2.exe",
+}
 
 DOCUMENTS = {
     "winword",
@@ -50,7 +67,9 @@ RULES = {
 }
 
 
-def category(exe, title, playing):
+def category(exe, title, playing, games=DEFAULT_GAMES):
+    if exe.casefold() in games:
+        return "Gaming"
     name = exe.casefold().removesuffix(".exe")
     if name in DOCUMENTS:
         return "Documents"
@@ -96,7 +115,7 @@ def plans(config, base):
         all(set(chord(PRESETS["Paste"])) != set(chord(h)) for h in config["hotkeys"]),
         "Change the app shortcut that conflicts with Paste first.",
     )
-    result = {"Base": base}
+    result = {"Base": base, "Gaming": direct_plan(dict(config, active="Gaming"), allow_empty=True)}
     for name, actions in RULES.items():
         result[name] = {}
         for scan, b, action in zip(SCANS, SIDE_KEYS, actions):

@@ -1,7 +1,7 @@
 [Setup]
 AppId=ZK-M109-Pro
 AppName=ZK-M109 Pro
-AppVersion=0.9.14
+AppVersion=0.9.15
 DefaultDirName={localappdata}\Programs\ZK-M109 Pro
 DefaultGroupName=ZK-M109 Pro
 DisableProgramGroupPage=yes
@@ -28,7 +28,7 @@ Name: "{group}\ZK-M109 Pro"; Filename: "{app}\ZK-M109-Pro.exe"
 Name: "{autodesktop}\ZK-M109 Pro"; Filename: "{app}\ZK-M109-Pro.exe"; Tasks: desktop
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ZK-M109 Pro"; ValueData: """{app}\ZK-M109-Pro.exe"""; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ZK-M109 Pro"; ValueData: """{app}\ZK-M109-Pro.exe"" --tray"; Tasks: startup
 
 [Run]
 Filename: "{app}\ZK-M109-Pro.exe"; Description: "Launch ZK-M109 Pro"; Flags: postinstall nowait skipifsilent
