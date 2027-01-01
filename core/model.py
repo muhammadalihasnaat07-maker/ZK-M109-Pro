@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 MOUSE = ["Left", "Right", "Middle", "Upper arrow", "Lower arrow", "Scroll up", "Scroll down"]
 BUTTONS = MOUSE + ["G1", "G2", "G3", "G4", "Red trigger", "DPI cycle", "Lighting"]
 SIGNALS = MOUSE + ["Pad1", "Pad2", "Pad3", "Pad4"]
+SIDE_KEYS = ["G2", "G3", "G4"]
 TRIGGERS = ["Single", "Double", "Long", "Hold", "Repeat", "Release", "Combo"]
 KEYS = {chr(i): i for i in [*range(65, 91), *range(48, 58)]}
 KEYS.update({f"F{i}": 111 + i for i in range(1, 25)})
@@ -133,15 +134,15 @@ def defaults():
     ):
         profiles[name] = {
             b: {"Single": [a, ""] if a in ACTIONS else ["Shortcut", a]}
-            for b, a in zip(["G1", "G2", "G3", *MOUSE[3:5]], actions)
+            for b, a in zip([*SIDE_KEYS, *MOUSE[3:5]], actions)
         }
     return dict(
-        version=1,
+        version=2,
         profiles=profiles,
         active="Original",
         macros={},
         snippets={},
-        signals=dict(zip(BUTTONS[:10], SIGNALS)),
+        signals=dict(zip(MOUSE + SIDE_KEYS, SIGNALS)),
         times=TIMES.copy(),
         light=False,
         tray=False,
@@ -294,8 +295,51 @@ def macro(m):
     expand(m["rows"])
 
 
+def upgrade(c):
+    """Rename legacy keypad positions while preserving actions by signal."""
+    out = deepcopy(c)
+    out["version"] = 2
+    s = out["signals"]
+    if [s.get(b) for b in BUTTONS[7:11]] != ["Pad1", "Pad2", "Pad3", None]:
+        return out  # Preserve manual calibration.
+    names = {"G1": "G2", "G2": "G3", "G3": "G4", "G4": "G1"}
+    out["signals"] = {names.get(b, b): v for b, v in s.items()}
+    for n, p in out["profiles"].items():
+        mapped = {}
+        for b, bindings in p.items():
+            dest = mapped[names.get(b, b)] = {}
+            for t, (kind, value) in bindings.items():
+                if t.startswith("Combo "):
+                    t = "Combo " + names.get(t[6:], t[6:])
+                if kind == "Toggle button":
+                    value = names.get(value, value)
+                dest[t] = [kind, value]
+        out["profiles"][n] = mapped
+    return out
+
+
+def side_layout(c, signals):
+    check(
+        len(signals) == 3 and len(set(signals)) == 3 and set(signals) <= set(SIGNALS[7:]),
+        "Press three distinct keypad buttons.",
+    )
+    new = deepcopy(c)
+    m = new["signals"]
+    for b in list(m):
+        if b in SIDE_KEYS or (b == "G1" and m[b] in signals):
+            del m[b]
+    check(
+        not set(signals).intersection(m.values()),
+        "Another control uses a measured signal. Review calibration.",
+    )
+    m.update(zip(SIDE_KEYS, signals))
+    return validate(new)
+
+
 def validate(c):
-    check(type(c) == dict and c.keys() == defaults().keys() and c["version"] == 1)
+    check(type(c) == dict and c.keys() == defaults().keys() and c["version"] in (1, 2))
+    if c["version"] == 1:
+        c = upgrade(c)
     for key, fn in [
         ("profiles", profile),
         ("macros", macro),
@@ -341,7 +385,8 @@ def validate(c):
         and set(s.values()) <= set(SIGNALS)
         and len(s) == len(set(s.values()))
         and s.get("Left") == "Left"
-        and set(BUTTONS[:10]) <= set(s)
+        and set(MOUSE) <= set(s)
+        and len(set(BUTTONS[7:11]) & set(s)) >= 3
     )
     for b, v in s.items():
         check(b.startswith("Scroll") == v.startswith("Scroll"))
@@ -386,13 +431,21 @@ class Store:
         self.c = defaults()
         if self.path.exists():
             try:
-                self.c = validate(read(self.path))
+                saved = read(self.path)
+                self.c = validate(saved)
             except Exception:
                 self.error = "Invalid settings isolated. Review backups in Settings."
                 self.path.replace(root / "invalid.json")
 
+            else:
+                if saved["version"] == 1:
+                    backup = root / "before-side-key-update.json"
+                    if not backup.exists():
+                        write(backup, saved)
+                    write(self.path, self.c)
+
     def commit(self, new, history=True):
-        validate(new)
+        new = validate(new)
         if self.path.exists():
             write(self.back, self.c)
         write(self.path, new)

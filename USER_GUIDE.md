@@ -4,7 +4,7 @@
 
 Connect the mouse before enabling any actions. The dropdown numbers matching mouse collections in enumeration order. If there are several, move one mouse and compare the graph, then select the other. Matching interfaces are grouped only where a container ID is available. Run Capability test. Hook installation alone cannot confirm suppression.
 
-Start in Mouse Only. Open Diagnostics and check the default signals in a quiet document. Press G1 through G4 individually with Num Lock off and on. Nonextended scans 04F, 050 and 051 are the proposed first three. Choose Calibrate, choose a physical label, click Listen, then press that control once. Confirm the signal or repeat. Known labels may be swapped. A new control needs a distinct recognized signal such as Pad4. Left stays reserved. If a control generates only repeated Left, leave it unassigned. Calibration is shared by profiles and matching units.
+Start in Mouse Only. Open Diagnostics and check the default signals in a quiet document. Press G1 through G4 individually with Num Lock off and on. Choose Set up G2–G4 and press each requested button once. Save layout only if all three distinct keypad signals appear. The suggested scans are 04F, 050 and 051. For individual corrections use the following procedure. Choose Calibrate, choose a physical label, click Listen, then press that control once. Confirm the signal or repeat. Known labels may be swapped. A new control needs a distinct recognized signal such as Pad4. Left stays reserved. If a control generates only repeated Left, leave it unassigned. Calibration is shared by profiles and matching units.
 
 ## Assignments
 
@@ -14,7 +14,7 @@ Select a profile other than Original. Set the control, trigger and action. For S
 
 Single is immediate when no competing gesture exists. Double waits up to the selected interval after release before committing a single. Long fires once at the threshold. Hold keeps a shortcut or mouse button down until release and can select a temporary profile. Repeat starts after its delay and then fires at the interval. Release is an independent action. Combo works in either order while both are down within the window. It captures both inputs. Give each a Single mapping if you need a fallback. A button with only a gesture consumes unmatched presses. Combo, long and repeat alternatives may defer Single until release. A second press in a pending double takes priority over a long second press. Timing is in milliseconds and depends on Windows scheduling.
 
-Remapping applies outside the application in Shared Input. Re-enable after edits. Profile activation during remapping keeps it on for another editable profile. Original disarms. G4 defaults to unassigned even if later calibrated. The red trigger can follow Left if it emits the same signal.
+Remapping applies outside the application in Shared Input. Apply assignment preserves active remapping when bindings remain. Re-enable after calibration and settings changes. Profile activation during remapping keeps it on for another editable profile. Original disarms. The suggested Gaming actions on G2, G3 and G4 are Q, E and R. Productivity uses Copy, Paste and Screenshot. The red trigger can follow Left if it emits the same signal.
 
 ## Macros
 

@@ -42,7 +42,7 @@ class Interface(unittest.TestCase):
         w.connected(d)
         self.assertEqual(w.device, "a")
         w.observe("Pad1", True, "SC 04F")
-        self.assertIn("G1", w.mouse.live)
+        self.assertIn("G2", w.mouse.live)
         w.enabled = True
         w.connected({})
         self.assertFalse(w.enabled)
@@ -56,13 +56,13 @@ class Interface(unittest.TestCase):
     def test_edit(self):
         w = self.w
         w.activate("Productivity")
-        w.pick("G4")
-        self.assertFalse(w.applybtn.isEnabled())
         w.pick("G1")
+        self.assertFalse(w.applybtn.isEnabled())
+        w.pick("G2")
         w.act.setCurrentText("Shortcut")
         w.arg.setCurrentText("Ctrl+X")
         w.assign()
-        self.assertEqual(w.c["profiles"]["Productivity"]["G1"]["Single"], ["Shortcut", "Ctrl+X"])
+        self.assertEqual(w.c["profiles"]["Productivity"]["G2"]["Single"], ["Shortcut", "Ctrl+X"])
         w.undo()
         self.assertEqual(w.act.currentText(), "Copy")
 
@@ -99,7 +99,7 @@ class Interface(unittest.TestCase):
     def test_held_shortcut_cleanup(self):
         w = self.w
         with patch("ui.runtime.win", create=True) as native:
-            w.hold_output("G1", "Shortcut", "Ctrl+A")
+            w.hold_output("G2", "Shortcut", "Ctrl+A")
             w.stop()
             self.assertEqual(
                 [c.args for c in native.output.call_args_list],
@@ -117,10 +117,64 @@ class Interface(unittest.TestCase):
         w.newgesture("Gaming")
         w.enabled = True
         with patch("ui.runtime.win", create=True) as native:
-            w.gesture.event("G1", True, now())
-            w.gesture.event("G1", False, now())
+            w.gesture.event("G2", True, now())
+            w.gesture.event("G2", False, now())
             w.tick()
             self.assertEqual(
                 [c.args for c in native.output.call_args_list],
                 [("Key down", "VK81"), ("Key up", "VK81")],
             )
+
+    def test_guided_three_presses(self):
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+
+        def simulate():
+            dialog = QApplication.activeModalWidget()
+            for s in ["Left", "Pad2", "Pad2", "Pad1", "Pad4"]:
+                w.observe(s, True, "keyboard")
+                w.observe(s, False, "keyboard")
+            dialog.accept()
+
+        QTimer.singleShot(50, simulate)
+        w.diag.side_wizard()
+        self.assertEqual([w.physical(x) for x in ["Pad2", "Pad1", "Pad4"]], SIDE_KEYS)
+        self.assertFalse(w.enabled)
+
+    def test_shared_remapping_and_edit(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Gaming")
+        w.native = MagicMock(ids=[101, 102, 103, 104])
+        with patch("ui.window.ask", return_value=False):
+            w.enable_from_ui()
+            self.assertFalse(w.enabled)
+        with patch("ui.window.ask", return_value=True), patch("ui.runtime.win", create=True) as api:
+            w.enable_from_ui()
+            self.assertTrue(w.enabled)
+            api.app_foreground.return_value = True
+            self.assertFalse(w.input_event("Pad1", True, "VK97"))
+            api.app_foreground.return_value = False
+            for i, v in enumerate([81, 69, 82], 1):
+                self.assertTrue(w.input_event("Pad" + str(i), True, "VK" + str(96 + i)))
+                self.assertTrue(w.input_event("Pad" + str(i), False, "VK" + str(96 + i)))
+                w.tick()
+                self.assertEqual(
+                    [c.args for c in api.output.call_args_list],
+                    [("Key down", "VK" + str(v)), ("Key up", "VK" + str(v))],
+                )
+                api.output.reset_mock()
+            w.pick("G4")
+            w.act.setCurrentText("Shortcut")
+            w.arg.setCurrentText("F5")
+            w.assign()
+            self.assertTrue(w.enabled)
+            w.input_event("Pad3", True, "VK99")
+            w.input_event("Pad3", False, "VK99")
+            w.tick()
+            api.output.assert_any_call("Key down", "VK116")
+            self.assertIn("G4", w.diag.last_action.text())
+            w.hot(3)
+            self.assertFalse(w.input_event("Pad1", True, "VK97"))

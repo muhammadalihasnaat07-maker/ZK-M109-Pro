@@ -50,6 +50,8 @@ class Diagnostics(QFrame):
         self.timer.setInterval(500)
         self.timer.timeout.connect(self.update_stats)
         self.wizard = None
+        self.side_capture = None
+        self.last_action = label("Test remapping in another app. Actions appear here.", "muted")
         self.reset()
         QVBoxLayout(self).addWidget(
             box(
@@ -58,7 +60,8 @@ class Diagnostics(QFrame):
                     row(
                         btn("Scan again", app.scan),
                         btn("Capability test", app.capabilities),
-                        btn("Calibrate", self.calibrate, True),
+                        btn("Calibrate", self.calibrate),
+                        btn("Set up G2–G4", self.side_wizard, True),
                     ),
                     card=True,
                 ),
@@ -70,6 +73,7 @@ class Diagnostics(QFrame):
                         btn("Clear", self.clear),
                         btn("Export", self.export),
                     ),
+                    self.last_action,
                     self.view,
                     card=True,
                 ),
@@ -84,6 +88,7 @@ class Diagnostics(QFrame):
         )
 
     def reset(self):
+        self.last_action.setText("Test remapping in another app. Actions appear here.")
         self.graph.values.clear()
         self.graph.update()
         self.timer.stop()
@@ -160,10 +165,80 @@ class Diagnostics(QFrame):
                 self.clicks += 1
             elif self.press:
                 self.duration = t - self.press
+        if self.side_capture and signal in SIGNALS[7:]:
+            self.side_capture(signal, down)
         if self.wizard and down and signal in SIGNALS:
             self.wizard = None
             self.candidate = signal
             self.detect.setText("Received   •   " + signal)
+
+    def side_wizard(self):
+        device = self.app.device
+        check(device, "Connect and select the mouse first.")
+        self.app.stop()
+        d = QDialog(self)
+        d.setWindowTitle("Identify the three keypad buttons")
+        d.setMinimumWidth(450)
+        captured = []
+        held = set()
+        prompt = label("", "sub")
+        result = label("", "blue")
+        save = btn("Save layout", d.accept, True)
+
+        def update():
+            result.setText("     ".join(f"{b} = {s}" for b, s in zip(SIDE_KEYS, captured)))
+            save.setEnabled(len(captured) == 3 and not held)
+            prompt.setText(
+                "Release the button"
+                if held
+                else (
+                    "Confirm these three signals"
+                    if len(captured) == 3
+                    else "Press " + SIDE_KEYS[len(captured)] + " on the mouse"
+                )
+            )
+
+        def capture(s, down):
+            if self.app.device != device:
+                d.reject()
+                return
+            if not down:
+                held.discard(s)
+                update()
+            elif not held and len(captured) < 3:
+                if s in captured:
+                    prompt.setText("Same signal. Try the next button.")
+                    return
+                held.add(s)
+                captured.append(s)
+                update()
+
+        def restart():
+            captured.clear()
+            held.clear()
+            update()
+
+        QVBoxLayout(d).addWidget(
+            box(
+                prompt,
+                result,
+                "Press and release G2, G3 and G4 in order. Skip G1 and the red trigger. Each button must send a different keypad signal. Saving changes all profiles and leaves remapping off.",
+                row(btn("Start over", restart), btn("Cancel", d.reject), save),
+                card=True,
+            )
+        )
+        update()
+        self.side_capture = capture
+        try:
+            accepted = d.exec()
+        finally:
+            self.side_capture = None
+        if accepted:
+            check(device == self.app.device, "Device changed during calibration.")
+            self.app.commit(side_layout(self.app.c, captured))
+            self.app.statusBar().showMessage(
+                "Layout saved • Choose a profile and enable remapping.", 9000
+            )
 
     def calibrate(self):
         check(self.app.device, "Connect and select a matching mouse first.")
@@ -174,7 +249,7 @@ class Diagnostics(QFrame):
         self.candidate = None
         self.detect = label("Waiting for a signal", "blue")
         options = combo(BUTTONS[1:])
-        options.setCurrentText("G1")
+        options.setCurrentText("G2")
 
         def apply():
             b = options.currentText()

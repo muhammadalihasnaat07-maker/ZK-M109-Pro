@@ -202,5 +202,44 @@ class Reports(unittest.TestCase):
         self.assertEqual([r[0] for r in reports(data, 5, 3)], [7] * 3)
         with self.assertRaises(ValueError):
             reports(data, 5, 4)
-        for b in BUTTONS[10:]:
+        for b in ["G1", *BUTTONS[11:]]:
             self.assertNotIn(b, defaults()["signals"])
+
+
+class SideLayout(unittest.TestCase):
+    def test_migration(self):
+        old = defaults()
+        old["version"] = 1
+        old["signals"] = dict(zip(BUTTONS[:10], SIGNALS))
+        old["profiles"]["Gaming"] = {
+            "G1": {"Single": ["Shortcut", "Q"], "Combo G2": ["Toggle button", "G3"]},
+            "G2": {"Single": ["Shortcut", "E"]},
+            "G3": {"Single": ["Shortcut", "R"]},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write(root / "config.json", old)
+            c = Store(root).c
+            self.assertEqual(read(root / "before-side-key-update.json"), old)
+            self.assertEqual(c, Store(root).c)
+            self.assertEqual(c["profiles"]["Gaming"]["G2"]["Combo G3"], ["Toggle button", "G4"])
+            self.assertEqual(c["profiles"]["Gaming"]["G4"]["Single"], ["Shortcut", "R"])
+            self.assertNotIn("G1", c["signals"])
+            self.assertEqual(c["signals"]["G2"], "Pad1")
+
+    def test_custom_calibration_preserved(self):
+        old = defaults()
+        old["version"] = 1
+        old["signals"]["G4"] = "Pad4"
+        self.assertEqual(validate(old)["signals"], old["signals"])
+
+    def test_layout_rejects_duplicates_and_left(self):
+        for seq in [["Pad1", "Pad1", "Pad2"], ["Left", "Pad2", "Pad3"], ["Pad3"]]:
+            with self.assertRaises(ValueError):
+                side_layout(defaults(), seq)
+
+    def test_new_signal_order(self):
+        c = side_layout(defaults(), ["Pad2", "Pad1", "Pad4"])
+        self.assertEqual([c["signals"][b] for b in SIDE_KEYS], ["Pad2", "Pad1", "Pad4"])
+        self.assertEqual(c["signals"]["Left"], "Left")
+        self.assertNotIn("Red trigger", c["signals"])

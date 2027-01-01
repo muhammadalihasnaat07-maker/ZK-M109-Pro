@@ -1,4 +1,4 @@
-# ZK-M109 Pro · 0.9.0
+# ZK-M109 Pro · 0.9.1
 
 A local desktop configuration utility for the wired ZK-M109, targeting **Windows 10 and 11 x64**. This source preview includes the application, automated tests, Windows build workflow and installer definition. Native operation and the actual mouse still need verification.
 
@@ -9,8 +9,14 @@ The photographed mouse entry shows VID 258A, PID 0028, revision 0100 and MI_00. 
 1. Extract the entire source ZIP to a writable local folder. Use standard 64-bit CPython 3.11–3.14 with pip. Python 3.12 is recommended.
 2. Double-click **run.bat**. It calls **setup.bat** automatically to create a private environment and install Qt on first use. Initial downloads need internet. The application runs offline.
 3. Choose Original. In Diagnostics, select your mouse, test the buttons and calibrate uncertain signals. Save work before testing remaps.
-4. Select Productivity or Gaming. Click a control on the mouse, select a trigger and action, then choose **Apply assignment**. Changes are saved immediately and disarm remapping.
+4. Select Productivity or Gaming. Click a control on the mouse, select a trigger and action, then choose **Apply assignment**. Apply assignment saves immediately and keeps an enabled mapping session on when active bindings remain.
 5. Mouse Only starts in monitoring mode. For global remaps, explicitly choose Shared Input in Settings, accept its warning, then click Enable remapping. Test outside this window in a blank document. **Other mice and physical keypad keys can also be affected.**
+
+## Quick side-button check
+
+In Diagnostics choose **Set up G2–G4**, then press and release each side key as prompted. Save the layout. Select Gaming and click Enable remapping. Confirm Shared Input only if you accept that keyboard keypad keys and other mice can be remapped too. With the sidebar showing ON, focus a blank Notepad document and press G2, G3 and G4. The unedited Gaming profile sends Q, E and R. Press the emergency shortcut when done.
+
+If a key produces no distinct keypad signal, cancel calibration and export the Diagnostics button events for those three keys. G1 appears to slow movement internally. Red sends left clicks. Neither has a confirmed independent signal.
 
 ## Recovery
 

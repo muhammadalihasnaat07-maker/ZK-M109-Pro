@@ -39,7 +39,7 @@ class Runtime:
     def ready(self):
         check(
             self.native and 104 in self.native.ids,
-            "Windows and a registered emergency shortcut are required.",
+            "Emergency stop unavailable. In Settings choose an unused shortcut such as Ctrl+Alt+K, then save.",
         )
         return True
 
@@ -179,7 +179,7 @@ class Runtime:
         if not b:
             return False
         if down and b not in self.gesture.down:
-            if QApplication.activeWindow():
+            if win.app_foreground():
                 return False
             if point and win.over_app(*point):
                 return False
@@ -231,11 +231,19 @@ class Runtime:
         self.ready()
         check(self.shared, "Choose Shared Input explicitly in Settings. Mouse Only monitors input.")
         check(self.device, "Connect and select the mouse first.")
+        check(
+            any(
+                m and b in self.c["signals"]
+                for b, m in self.c["profiles"][self.c["active"]].items()
+            ),
+            "Choose a profile with an assignment on a recognized button.",
+        )
         check(not self.studio.rec, "Finish recording first.")
         self.newgesture(self.c["active"])
         self.native.listen(True)
         self.enabled = True
         self.state()
+        self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
         self.enabled = False
@@ -289,10 +297,11 @@ class Runtime:
             ):
                 self.clock.stop()
         except Exception as e:
-            self.log("Action failed • " + type(e).__name__)
+            self.log("Action failed • " + type(e).__name__ + " • Test in a non-elevated app.")
             self.stop()
 
     def run_action(self, b, k, v):
+        self.diag.last_action.setText(f"Last action   •   {b}   /   {k}")
         if self.c["notify"]:
             self.tray.showMessage(b, k, QSystemTrayIcon.Information, 800)
         if k == "Disable":

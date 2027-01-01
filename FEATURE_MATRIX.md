@@ -19,7 +19,8 @@ Tests below refer to deterministic logic or offscreen widgets unless explicitly 
 | Macro movement, recording and playback | Partially supported | Sampled motion, one playback stream, native validation pending |
 | Windows mouse controls, tray and startup | Implemented, physical hardware testing required | Readback, persistence and clean exit pending |
 | Observed input graph and click metrics | Implemented, physical hardware testing required | Event timing only |
-| G4, separate trigger, DPI signal and lighting signal | Unsupported by current hardware evidence | Require distinct confirmed inputs |
+| G2–G4 keypad layout | Implemented, physical hardware testing required | Verify in guided calibration |
+| G1, separate trigger, DPI signal and lighting signal | Unsupported by current hardware evidence | Require distinct confirmed inputs |
 | Sensor DPI, configured polling rate, RGB, firmware profiles and onboard memory | Unsupported by current hardware evidence | No verified read or write protocol |
 | Capture analysis | Partially supported | Text fixtures only. Capture absent |
 | Portable and installer delivery | Partially supported | Build scripts and workflow included. Windows compilation pending |

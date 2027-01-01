@@ -15,6 +15,15 @@ U.CallNextHookEx.restype = C.c_ssize_t
 C.windll.kernel32.GetModuleHandleW.restype = P
 
 
+def app_foreground():
+    U.GetForegroundWindow.restype = P
+    handle = U.GetForegroundWindow()
+    pid = I()
+    if not handle or not U.GetWindowThreadProcessId(P(handle), ref(pid)):
+        return True
+    return pid.value == os.getpid()
+
+
 def over_app(x, y):
     U.WindowFromPoint.restype = P
     h = U.WindowFromPoint(W.POINT(x, y))
@@ -278,6 +287,9 @@ class Native(QAbstractNativeEventFilter):
                                     return 1
                 except Exception:
                     QTimer.singleShot(0, self.app.stop)
+                    QTimer.singleShot(
+                        0, lambda: self.app.log("Input hook error. Remapping stopped.")
+                    )
                 return U.CallNextHookEx(None, code, C.c_size_t(msg), P(addr))
 
             return proc

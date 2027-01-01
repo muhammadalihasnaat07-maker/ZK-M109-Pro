@@ -38,7 +38,7 @@ class Window(QMainWindow, Runtime):
         self.devices.currentIndexChanged.connect(self.choose_device)
         self.active = combo([])
         self.active.textActivated.connect(self.activate)
-        self.togglebtn = btn("Enable remapping", self.toggle, True)
+        self.togglebtn = btn("Enable remapping", self.enable_from_ui, True)
         self.modeinfo = label("", "muted")
         self.nav = []
         for i, name in enumerate(PAGES):
@@ -59,7 +59,7 @@ class Window(QMainWindow, Runtime):
             None,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.0   /   Windows x64", "muted"),
+            label("v0.9.1   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -167,7 +167,7 @@ class Window(QMainWindow, Runtime):
     def assignment(self):
         self.mapmouse = Mouse(self.pick)
         self.buttons = combo(BUTTONS)
-        self.buttons.setCurrentText("G1")
+        self.buttons.setCurrentText("G2")
         self.trigger = combo(TRIGGERS)
         self.partner = combo(BUTTONS)
         self.act = combo(ACTIONS)
@@ -204,7 +204,7 @@ class Window(QMainWindow, Runtime):
         return box(
             row(box(self.mapmouse, card=True), edit),
             box(
-                "Simple Single actions run immediately. Double waits after release. Hold keeps keys and clicks down until release. Long fires once. Combo needs overlapping presses. Changing settings stops playback and remapping.",
+                "Simple Single actions run immediately. Double waits after release. Hold keeps keys and clicks down until release. Long fires once. Combo needs overlapping presses. Enable remapping, then test in a different app. This window passes inputs through.",
                 row(
                     btn("Undo", self.undo),
                     btn("Redo", lambda: self.undo(True)),
@@ -294,7 +294,18 @@ class Window(QMainWindow, Runtime):
                     t == "Single" and not b.startswith("Scroll"), "Use Single on a physical button"
                 )
             p.setdefault(b, {})[t] = [k, v]
+        resume = self.enabled and any(m and key in c["signals"] for key, m in p.items())
         self.commit(c)
+        if resume:
+            self.toggle()
+        self.statusBar().showMessage(
+            (
+                "Saved • Test in another app"
+                if self.enabled
+                else "Saved • Click Enable remapping to use this assignment"
+            ),
+            9000,
+        )
 
     def reset_button(self):
         if ask(self, "Clear every trigger on this button?"):
@@ -444,7 +455,9 @@ class Window(QMainWindow, Runtime):
     def activate(self, n):
         c = deepcopy(self.c)
         c["active"] = n
-        resume = self.enabled and n != "Original"
+        resume = self.enabled and any(
+            m and key in c["signals"] for key, m in c["profiles"][n].items()
+        )
         self.commit(c)
         if resume:
             self.toggle()
@@ -580,6 +593,21 @@ class Window(QMainWindow, Runtime):
             ),
         )
 
+    def enable_from_ui(self):
+        if not self.enabled:
+            if self.c["active"] == "Original":
+                QMessageBox.information(
+                    self,
+                    "Choose a profile",
+                    "Original keeps the mouse unchanged. Select Gaming, Productivity or your own profile first.",
+                )
+                return
+            if not self.shared:
+                self.switch(1)
+                if not self.shared:
+                    return
+        self.toggle()
+
     def switch(self, i):
         self.stop()
         self.shared = bool(
@@ -638,8 +666,8 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.0", "sub"),
-                "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Calibrate uncertain controls before assigning them.",
+                label("ZK-M109 Pro   /   0.9.1", "sub"),
+                "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
                 "4. In Macro Studio, enter a name, record or add steps, then save. Use Repeat with a count and End repeat. Movement uses absolute desktop pixels.",

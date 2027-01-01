@@ -130,7 +130,7 @@ class Mouse(QWidget):
         self.setMinimumSize(340, 330)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.svg = QSvgRenderer(str(ASSETS / "mouse.svg"))
-        self.selected = "G1"
+        self.selected = "G2"
         self.live = set()
         self.dots = {}
         for b, (x, y, s) in zip(BUTTONS, self.spots):
@@ -188,7 +188,9 @@ class Mouse(QWidget):
 
 def summary(c, b):
     if b not in c["signals"]:
-        return "Unverified"
+        return {"G1": "Pointer slowdown reported", "Red trigger": "Shares left clicks"}.get(
+            b, "Unverified"
+        )
     m = c["profiles"][c["active"]].get(b, {})
     return (
         " / ".join(
