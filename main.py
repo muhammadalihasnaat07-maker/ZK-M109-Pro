@@ -20,7 +20,7 @@ def main():
         str(Path(QStandardPaths.writableLocation(QStandardPaths.TempLocation)) / "ZKM109Pro.lock")
     )
     lock.setStaleLockTime(0)
-    if not lock.tryLock():
+    if not lock.tryLock(0):
         QMessageBox.information(
             None, "ZK-M109 Pro", "Already running or lock unavailable. Check the system tray."
         )
