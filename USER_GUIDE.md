@@ -68,6 +68,6 @@ Previous save restores the automatic pre-change copy. Mark working creates a sep
 | Ctrl+Alt+M | Toggle remapping after consent |
 | Ctrl+Alt+P | Open Profiles |
 | Ctrl+Alt+Z | Show or hide with tray available |
-| Ctrl+Alt+F12 | Emergency stop |
+| Ctrl+Alt+K | Emergency stop |
 
 Change these in Settings using Ctrl, Alt, Shift or Win plus a letter, digit or function key. Save settings and check the error log. Startup and tray options are off by default. A tray exit fully closes the application.

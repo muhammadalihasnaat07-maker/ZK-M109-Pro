@@ -1,3 +1,7 @@
+# 0.9.5 · Emergency shortcut recovery
+
+New profiles created in a fresh installation default to Ctrl+Alt+K. Existing settings retain their saved shortcut. If Windows rejects it, Enable remapping offers an available alternative for confirmation. An existing unrelated shortcut conflict no longer blocks emergency shortcut repair. Remapping still requires a registered stop shortcut.
+
 # 0.9.4 · G3 identification
 
 Added a two-press check for G3 using the selected device. Plain Tab support requires calibration and separate permission. Keypad 2 remains the default until the signal is measured and saved.

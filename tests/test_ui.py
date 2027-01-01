@@ -388,3 +388,51 @@ class Interface(unittest.TestCase):
             w.stop()
             self.assertFalse(w.tab_consent)
             self.assertFalse(w.input_event("Tab", True, "VK9"))
+
+    def test_repair_emergency_with_unrelated_conflict(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Gaming")
+        c = deepcopy(w.c)
+        c["hotkeys"][3] = "Ctrl+Alt+F12"
+        w.commit(c)
+        native = w.native = MagicMock(ids=[101, 103])
+
+        def register(keys):
+            native.ids = [101, 103]
+            if keys[3] == "Ctrl+Alt+K":
+                native.ids.append(104)
+            return 104 in native.ids
+
+        native.hotkeys.side_effect = register
+        native.emergency_candidate.return_value = "Ctrl+Alt+K"
+        with patch("ui.window.ask", return_value=False):
+            w.enable_from_ui()
+        self.assertFalse(w.enabled)
+        self.assertEqual(w.c["hotkeys"][3], "Ctrl+Alt+F12")
+        with patch("ui.window.ask", return_value=True):
+            w.enable_from_ui()
+        self.assertTrue(w.enabled)
+        self.assertIn("Ctrl+Alt+K", w.stopkey.text())
+        self.assertEqual(Store(w.store.path.parent).c["hotkeys"][3], "Ctrl+Alt+K")
+        w.hot(3)
+        self.assertFalse(w.enabled)
+
+    def test_emergency_candidate_lost_before_save(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.activate("Gaming")
+        w.native = MagicMock(ids=[101, 102, 103])
+        w.native.hotkeys.return_value = False
+        w.native.emergency_candidate.return_value = "Ctrl+Shift+F9"
+        with (
+            patch("ui.window.ask", return_value=True),
+            self.assertRaisesRegex(ValueError, "Windows could not register"),
+        ):
+            w.enable_from_ui()
+        self.assertFalse(w.enabled)
+        self.assertNotIn(104, w.native.ids)
+        self.assertEqual(w.c["hotkeys"][3], "Ctrl+Alt+K")

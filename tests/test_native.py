@@ -157,3 +157,21 @@ class NativeTests(unittest.TestCase):
         self.app.observe.reset_mock()
         self.feed(1, 2, struct.pack("<4H", 15, 0, 0, 9))
         self.app.observe.assert_not_called()
+
+    def test_find_emergency_skips_existing_and_busy_keys(self):
+        self.native.hwnd = C.c_void_p(123)
+        self.u.RegisterHotKey.side_effect = [0, 1]
+        self.u.UnregisterHotKey.return_value = 1
+        key = self.win.Native.emergency_candidate(
+            self.native, ["Ctrl+Alt+K", "Ctrl+Alt+P", "Ctrl+Alt+Z", "Ctrl+Alt+F12"]
+        )
+        self.assertEqual(key, "Ctrl+Alt+F9")
+        self.u.UnregisterHotKey.assert_called_once_with(self.native.hwnd, 105)
+
+    def test_no_free_candidate(self):
+        self.native.hwnd = C.c_void_p(123)
+        self.u.RegisterHotKey.return_value = 0
+        self.assertIsNone(
+            self.win.Native.emergency_candidate(self.native, self.win.defaults()["hotkeys"])
+        )
+        self.u.UnregisterHotKey.assert_not_called()

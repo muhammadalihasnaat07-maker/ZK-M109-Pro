@@ -149,7 +149,7 @@ def defaults():
         tray=False,
         notify=False,
         geometry="",
-        hotkeys=["Ctrl+Alt+" + k for k in ["M", "P", "Z", "F12"]],
+        hotkeys=["Ctrl+Alt+" + k for k in ["M", "P", "Z", "K"]],
     )
 
 

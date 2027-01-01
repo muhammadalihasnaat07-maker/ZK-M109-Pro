@@ -1,4 +1,4 @@
-# ZK-M109 Pro · 0.9.4
+# ZK-M109 Pro · 0.9.5
 
 A local desktop configuration utility for the wired ZK-M109, targeting **Windows 10 and 11 x64**. This source preview includes the application, automated tests, Windows build workflow and installer definition. Native operation and the actual mouse still need verification.
 
@@ -20,7 +20,7 @@ If a key produces no distinct keypad signal, cancel calibration and export the D
 
 ## Recovery
 
-**Ctrl+Alt+F12** is the default emergency stop. It cancels playback and recording, releases tracked inputs and disarms remapping. Stop all and the tray offer the same recovery. Choose Original to retain normal input. If Windows reserves the shortcut, change it in Settings before enabling. Exit via the tray. Restarting always begins disarmed.
+**Ctrl+Alt+K** is the default emergency stop. It cancels playback and recording, releases tracked inputs and disarms remapping. Stop all and the tray offer the same recovery. Choose Original to retain normal input. If Windows reserves the shortcut, change it in Settings before enabling. Exit via the tray. Restarting always begins disarmed.
 
 ## Daily use
 

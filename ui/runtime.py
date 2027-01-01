@@ -36,6 +36,7 @@ class Runtime:
             self.native = win.Native(self)
             QApplication.instance().installNativeEventFilter(self.native)
             self.native.hotkeys(self.c["hotkeys"])
+            self.state()
             self.startup.setChecked(win.startup())
         else:
             self.log("Windows APIs unavailable on this platform.")
@@ -43,7 +44,7 @@ class Runtime:
     def ready(self):
         check(
             self.native and 104 in self.native.ids,
-            "Emergency stop unavailable. In Settings choose an unused shortcut such as Ctrl+Alt+K, then save.",
+            "Emergency stop unavailable. Open Settings and click Find emergency shortcut.",
         )
         return True
 
@@ -316,6 +317,12 @@ class Runtime:
         self.state()
 
     def state(self):
+        if self.native:
+            registered = 104 in self.native.ids
+            self.stopkey.setText(
+                ("Emergency • " if registered else "Unavailable • ") + self.c["hotkeys"][3]
+            )
+            self.stopkey.setStyleSheet("color:#22C55E" if registered else "color:#F59E0B")
         self.togglebtn.setText("Disable remapping" if self.enabled else "Enable remapping")
         self.modeinfo.setText(
             ("Shared Input" if self.shared else "Mouse Only")

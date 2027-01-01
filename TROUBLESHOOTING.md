@@ -1,6 +1,8 @@
 # Troubleshooting
 
-**Input behaves unexpectedly** — press Ctrl+Alt+F12 or your configured emergency chord. Use Stop all, select Original and exit through the tray. Release and tap any stuck modifier. Restart disarmed. If the window is unreachable, use Windows Task Manager to end ZK-M109-Pro.exe or the specific source process. Forced termination skips cleanup.
+**Emergency stop unavailable** — click Enable remapping to retry the current shortcut. If Windows still rejects it, review the offered alternative and confirm to save it. The sidebar displays the registered shortcut. Settings → Find emergency shortcut also offers this repair. If all suggestions conflict, enter a unique combination in Emergency and save. Existing working shortcuts are retained.
+
+**Input behaves unexpectedly** — press Ctrl+Alt+K or your configured emergency chord. Use Stop all, select Original and exit through the tray. Release and tap any stuck modifier. Restart disarmed. If the window is unreachable, use Windows Task Manager to end ZK-M109-Pro.exe or the specific source process. Forced termination skips cleanup.
 
 **No matching device** — use a direct USB port. Check Device Manager → Details → Hardware Ids for VID_258A&PID_0028. Ignore the Dell entry. Choose Scan again. Use one unit at a time if interfaces cannot be associated. Test in Diagnostics before enabling anything.
 

@@ -40,6 +40,7 @@ class Window(QMainWindow, Runtime):
         self.active.textActivated.connect(self.activate)
         self.togglebtn = btn("Enable remapping", self.enable_from_ui, True)
         self.modeinfo = label("", "muted")
+        self.stopkey = label("Emergency stop offline", "muted")
         self.nav = []
         for i, name in enumerate(PAGES):
             b = btn(
@@ -57,9 +58,10 @@ class Window(QMainWindow, Runtime):
             self.devices,
             *self.nav,
             None,
+            self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.4   /   Windows x64", "muted"),
+            label("v0.9.5   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -597,6 +599,7 @@ class Window(QMainWindow, Runtime):
                             ["Remap", "Profiles", "Show / hide", "Emergency"], self.keys
                         )
                     ],
+                    btn("Find emergency shortcut", self.fix_emergency),
                     card=True,
                 ),
             ),
@@ -624,6 +627,48 @@ class Window(QMainWindow, Runtime):
             ),
         )
 
+    def fix_emergency(self):
+        check(self.native, "Emergency shortcuts require Windows.")
+        check(
+            not self.enabled and not self.studio.rec and not self.player.rows,
+            "Press Stop all first.",
+        )
+        c = deepcopy(self.c)
+        keys = c["hotkeys"]
+        if 104 not in self.native.ids and self.native.hotkeys(keys):
+            self.state()
+            return True
+        candidate = self.native.emergency_candidate(keys)
+        if not candidate:
+            self.go(7)
+            self.keys[3].setFocus()
+            self.keys[3].selectAll()
+            raise ValueError(
+                "No suggested shortcut is free. Enter a different Emergency shortcut and save settings."
+            )
+        reason = (
+            "Windows could not register "
+            if 104 not in self.native.ids
+            else "Current emergency stop is "
+        )
+        if not ask(
+            self,
+            reason
+            + keys[3]
+            + ". Use "
+            + candidate
+            + " as the emergency stop and save this change?",
+        ):
+            return False
+        if keys[3] == candidate:
+            available = self.native.hotkeys(keys)
+            self.state()
+            check(available, "Shortcut no longer available. Try another emergency shortcut.")
+            return True
+        keys[3] = candidate
+        self.commit(c)
+        return 104 in self.native.ids
+
     def enable_from_ui(self):
         if not self.enabled:
             if self.c["active"] == "Original":
@@ -633,6 +678,9 @@ class Window(QMainWindow, Runtime):
                     "Original keeps the mouse unchanged. Select Gaming, Productivity or your own profile first.",
                 )
                 return
+            if self.native and 104 not in self.native.ids:
+                if not self.fix_emergency():
+                    return
             if not self.shared:
                 self.switch(1)
                 if not self.shared:
@@ -660,6 +708,9 @@ class Window(QMainWindow, Runtime):
         validate(c)
         self.commit(c)
         if self.native:
+            if 104 not in self.native.ids:
+                self.native.hotkeys(self.c["hotkeys"])
+                self.state()
             win.startup(self.startup.isChecked())
 
     def recovery(self, k):
@@ -697,7 +748,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.4", "sub"),
+                label("ZK-M109 Pro   /   0.9.5", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
@@ -728,10 +779,21 @@ class Window(QMainWindow, Runtime):
         validate(c)
         changed = self.c["hotkeys"] != c["hotkeys"]
         if changed and self.native:
+            previous_ids = set(self.native.ids)
             self.native.hotkeys(c["hotkeys"])
-            if len(self.native.ids) != 4:
+            # An unrelated, already unavailable shortcut must not block repairing Stop.
+            failed = [
+                s
+                for i, s in enumerate(c["hotkeys"], 101)
+                if i not in self.native.ids
+                and (i == 104 or i in previous_ids or s != self.c["hotkeys"][i - 101])
+            ]
+            if failed:
                 self.native.hotkeys(self.c["hotkeys"])
-                raise ValueError("Shortcut conflict. Previous shortcuts restored.")
+                self.state()
+                raise ValueError(
+                    "Windows could not register " + ", ".join(failed) + ". Choose another shortcut."
+                )
         try:
             self.store.commit(c)
         except Exception:
@@ -746,6 +808,7 @@ class Window(QMainWindow, Runtime):
         self.refresh()
         if self.native:
             self.native.hotkeys(self.c["hotkeys"])
+            self.state()
 
     def refresh(self):
         c = self.c

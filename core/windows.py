@@ -194,6 +194,19 @@ class Native(QAbstractNativeEventFilter):
             self.app.connected({})
             self.app.log("Device scan failed. Recheck USB and permissions.")
 
+    def emergency_candidate(self, keys):
+        """Probe with a separate ID. Registration is checked again when saving."""
+        reserved = set(map(hotkey, keys[:3]))
+        for shortcut in ("Ctrl+Alt+K", "Ctrl+Shift+F9", "Ctrl+Alt+F9", "Ctrl+Shift+F10"):
+            mod, vk = hotkey(shortcut)
+            if (mod, vk) in reserved:
+                continue
+            if U.RegisterHotKey(self.hwnd, 105, mod | 0x4000, vk):
+                if not U.UnregisterHotKey(self.hwnd, 105):
+                    raise C.WinError()
+                return shortcut
+        return None
+
     def hotkeys(self, keys):
         for i in self.ids:
             U.UnregisterHotKey(self.hwnd, i)

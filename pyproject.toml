@@ -1,6 +1,6 @@
 [project]
 name = "zk-m109-pro"
-version = "0.9.4"
+version = "0.9.5"
 description = "Local Windows mouse configuration and diagnostics"
 requires-python = ">=3.11,<3.15"
 dependencies = ["PySide6-Essentials==6.8.3; python_version < '3.14'", "PySide6-Essentials==6.10.2; python_version >= '3.14'"]
