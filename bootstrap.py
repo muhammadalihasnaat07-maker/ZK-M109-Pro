@@ -68,12 +68,12 @@ def dependencies():
         sys.executable,
         "-I",
         "-c",
-        "import PySide6.QtWidgets, PySide6.QtSvg, sys; "
+        "import PySide6.QtWidgets, PySide6.QtSvg, sys; sys.platform != 'win32' or __import__('winrt.windows.media.control'); "
         "sys.exit(PySide6.__version__ != {!r})".format(expected),
     ]
     if subprocess.call(command, stderr=subprocess.DEVNULL) == 0:
         return
-    print("Installing Qt {} into the project environment...".format(expected), flush=True)
+    print("Installing Windows media support and Qt {} into the project environment...".format(expected), flush=True)
     subprocess.check_call(
         [sys.executable, "-I", "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")]
     )

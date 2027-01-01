@@ -1,3 +1,7 @@
+# 0.9.8 · Auto switch
+
+Added session-only Documents and Media layouts with optional Windows media session detection and restoration of the selected fallback.
+
 # 0.9.7 · Direct G-keys
 
 Save and start the confirmed G2–G4 single actions together. A dedicated Windows message thread handles non-extended keypad scans independently of the Qt interface.

@@ -420,6 +420,35 @@ def settings(vals=None):
     spi(33, int(l))
 
 
+def active_category(playing):
+    from .automatic import category, BROWSERS
+
+    U.GetForegroundWindow.restype = P
+    hwnd = U.GetForegroundWindow()
+    pid = I()
+    if not hwnd or not U.GetWindowThreadProcessId(P(hwnd), ref(pid)) or pid.value == os.getpid():
+        return None
+    kernel = C.windll.kernel32
+    kernel.OpenProcess.restype = P
+    handle = kernel.OpenProcess(0x1000, False, pid.value)
+    if not handle:
+        return "Base"
+    try:
+        path = C.create_unicode_buffer(32768)
+        size = I(len(path))
+        if not kernel.QueryFullProcessImageNameW(P(handle), 0, path, ref(size)):
+            return "Base"
+        exe = path.value.split(chr(92))[-1].casefold()
+    finally:
+        kernel.CloseHandle(P(handle))
+    title = ""
+    if exe.removesuffix(".exe") in BROWSERS | {"applicationframehost"}:
+        buf = C.create_unicode_buffer(1024)
+        U.GetWindowTextW(P(hwnd), buf, len(buf))
+        title = buf.value
+    return category(exe, title, playing)
+
+
 class DirectKeys:
     """Run the hook on its own Windows message thread, away from Qt painting."""
 
@@ -428,6 +457,7 @@ class DirectKeys:
         from queue import SimpleQueue
         from .direct import ScanFilter
 
+        self.auto = None
         self.filter = ScanFilter(plan)
         self.events = SimpleQueue()
         self.ready = Event()
@@ -451,7 +481,8 @@ class DirectKeys:
         dispatch = 0x8001
 
         def post(scan):
-            if not U.PostThreadMessageW(self.tid, dispatch, scan, 0):
+            hwnd = U.GetForegroundWindow() if self.auto else 0
+            if not U.PostThreadMessageW(self.tid, dispatch, scan, P(hwnd) if hwnd else 0):
                 raise OSError("Unable to queue action")
             return True
 
@@ -483,14 +514,29 @@ class DirectKeys:
                 if self.done.is_set() or msg.message != dispatch:
                     continue
                 scan = msg.wParam
-                b, k, v = self.filter.plan[scan]
+                auto = self.auto
+                prefix = ""
+                if auto:
+                    routes, playback = auto
+                    group = active_category(playback and playback.playing())
+                    if (
+                        not group
+                        or msg.lParam != U.GetForegroundWindow()
+                        or scan not in routes[group]
+                    ):
+                        self.events.put((scan, "Focus changed • Press again."))
+                        continue
+                    b, k, v = routes[group][scan]
+                    prefix = group + " • "
+                else:
+                    b, k, v = self.filter.plan[scan]
                 if app_foreground():
                     self.events.put((scan, f"{b} skipped • Focus moved to this window."))
                     continue
                 if k != "Disable":
                     perform(k, v, output)
                 result = "blocked" if k == "Disable" else "sent " + (v if k == "Shortcut" else k)
-                self.events.put((scan, f"SC {scan:03X} intercepted • {b} • {result}"))
+                self.events.put((scan, f"{prefix}SC {scan:03X} intercepted • {b} • {result}"))
         except Exception as e:
             self.error = f"Direct G-keys stopped • {e}"
         finally:

@@ -252,11 +252,11 @@ class NativeTests(unittest.TestCase):
         result = []
 
         def post(tid, msg, scan, param):
-            events.put((msg, scan))
+            events.put((msg, scan, getattr(param, "value", 0)))
             return 1
 
         def get(ptr, *args):
-            message, scan = events.get(timeout=3)
+            message, scan, ptr._obj.lParam = events.get(timeout=3)
             ptr._obj.message = message
             ptr._obj.wParam = scan
             return int(message != 18)
@@ -282,6 +282,15 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<H", result[0], 8)[0], 81)
                 self.assertEqual(struct.unpack_from("<iI", result[2], 16), (-120, 2048))
                 self.assertEqual(struct.unpack_from("<H", result[3], 8)[0], 82)
+                from core.automatic import plans
+
+                worker.auto = (plans(cfg, direct_plan(cfg)), None)
+                with patch.object(self.win, "active_category", return_value="Media"):
+                    for flag in (0, 128):
+                        packet = C.create_string_buffer(struct.pack("<4I", 40, 80, flag, 0))
+                        self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
+                    self.assertIn("Volume down", worker.events.get(timeout=2)[1])
+                    self.assertEqual(struct.unpack_from("<H", result[5], 8)[0], 174)
             finally:
                 worker.close()
             self.assertFalse(worker.thread.is_alive())

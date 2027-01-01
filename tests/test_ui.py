@@ -531,3 +531,52 @@ class Interface(unittest.TestCase):
             worker.close.assert_called_once()
             self.assertFalse(w.enabled)
             self.assertFalse(w.direct_timer.isActive())
+
+    def test_auto_profiles_and_fallback(self):
+        from queue import SimpleQueue
+
+        w = self.gkey_setup()
+        w.activate("Gaming")
+        saved = deepcopy(w.c)
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+            patch("core.automatic.Playback") as monitor,
+        ):
+            driver = api.DirectKeys.return_value
+            driver.events = SimpleQueue()
+            api.active_category.return_value = "Media"
+            w.auto_start.click()
+            self.assertTrue(w.enabled)
+            for name, expected in [
+                ("Media", ["Play/pause", "Volume down", "Volume up"]),
+                ("Documents", ["Undo", "Redo", "Paste"]),
+                ("Base", ["Shortcut"] * 3),
+            ]:
+                api.active_category.return_value = name
+                w.refresh_auto()
+                self.assertEqual([v[1] for v in driver.filter.plan.values()], expected)
+                self.assertIn(name if name != "Base" else "Gaming", w.modeinfo.text())
+            self.assertEqual(w.c, saved)
+            w.hot(3)
+            monitor.return_value.stop.set.assert_called_once()
+            self.assertFalse(w.auto_timer.isActive())
+            self.assertFalse(w.enabled)
+
+    def test_auto_original_and_no_playback(self):
+        w = self.gkey_setup()
+        w.background_media.setChecked(False)
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+            patch("core.automatic.Playback") as monitor,
+        ):
+            api.active_category.return_value = "Base"
+            w.auto_start.click()
+            monitor.assert_not_called()
+            self.assertEqual(w.direct.filter.plan, {})
+            api.active_category.return_value = "Documents"
+            w.refresh_auto()
+            self.assertEqual(w.direct.filter.plan[81], ("G4", "Paste", ""))
+            w.connected({})
+            self.assertIsNone(w.auto_routes)

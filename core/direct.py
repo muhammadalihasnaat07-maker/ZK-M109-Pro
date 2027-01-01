@@ -5,7 +5,7 @@ from .model import SIDE_KEYS, CLICKS, PRESETS, check, chord
 SCANS = {0x4F: (35, 97), 0x50: (40, 98), 0x51: (34, 99)}
 
 
-def direct_plan(config):
+def direct_plan(config, allow_empty=False):
     profile = config["profiles"][config["active"]]
     plan = {}
     for scan, button in zip(SCANS, SIDE_KEYS):
@@ -29,7 +29,7 @@ def direct_plan(config):
                 f"Choose a different shortcut for {button}.",
             )
         plan[scan] = (button, kind, value)
-    check(plan, "Choose a Single action for G2, G3 or G4 first.")
+    check(plan or allow_empty, "Choose a Single action for G2, G3 or G4 first.")
     return plan
 
 
@@ -39,7 +39,7 @@ class ScanFilter:
         self.held = set()
 
     def handle(self, scan, vk, flags, foreground, post):
-        if flags & 0x11 or scan not in self.plan:
+        if flags & 0x11:
             return False
         if flags & 128:
             if scan not in self.held:
@@ -48,7 +48,7 @@ class ScanFilter:
             return True
         if scan in self.held:
             return True
-        if vk not in SCANS[scan] or foreground() or not post(scan):
+        if scan not in self.plan or vk not in SCANS[scan] or foreground() or not post(scan):
             return False
         self.held.add(scan)
         return True

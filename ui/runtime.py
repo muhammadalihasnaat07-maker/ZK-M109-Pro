@@ -13,6 +13,11 @@ class Runtime:
         self.handles = {}
         self.native = None
         self.direct = None
+        self.auto_routes = None
+        self.playback = None
+        self.auto_timer = QTimer(self)
+        self.auto_timer.setInterval(200)
+        self.auto_timer.timeout.connect(self.refresh_auto)
         self.direct_timer = QTimer(self)
         self.direct_timer.setInterval(30)
         self.direct_timer.timeout.connect(self.poll_direct)
@@ -297,7 +302,28 @@ class Runtime:
             win.output(op + " down", arg)
             self.held.setdefault(b, []).append((op + " up", arg))
 
-    def start_direct(self):
+    def refresh_auto(self):
+        if not self.auto_routes or not self.direct:
+            return
+        group = win.active_category(self.playback and self.playback.playing())
+        if group:
+            self.auto_group = group
+            self.direct.filter.plan = self.auto_routes[group]
+            self.watched_pads = {
+                pad(scan, False): v[0] for scan, v in self.direct.filter.plan.items()
+            }
+        name = self.c["active"] if self.auto_group == "Base" else self.auto_group
+        note = (
+            " • Background detection unavailable"
+            if self.playback and self.playback.unavailable
+            else ""
+        )
+        self.auto_label.setText(
+            f"Active / last used • {name}    |    Fallback • {self.c['active']}" + note
+        )
+        self.modeinfo.setText(f"Auto • ON  /  {name}")
+
+    def start_direct(self, automatic=False):
         from core.direct import direct_plan
 
         check(self.device and self.native, "Connect and select the mouse first.")
@@ -309,24 +335,56 @@ class Runtime:
         if 104 not in self.native.ids and not self.fix_emergency():
             return
         self.ready()
-        plan = direct_plan(self.c)
+        from core.automatic import plans, Playback
+
+        plan = direct_plan(self.c, allow_empty=automatic)
+        routes = plans(self.c, plan) if automatic else None
         description = "\n".join(
             f"{b}   /   SC {scan:03X}   →   {v if k=='Shortcut' else k}"
             for scan, (b, k, v) in plan.items()
         )
+        heading = f"Start Direct G-keys for {self.c['active']}?"
+        if automatic:
+            heading = "Start automatic G2–G4 switching?"
+            description = (
+                "Documents • Undo / Redo / Paste"
+                + chr(10)
+                + "Media • Play/pause / Volume down / Volume up"
+                + chr(10)
+                + "Other apps • "
+                + self.c["active"]
+                + chr(10)
+                + (description or "Original keys")
+                + chr(10)
+                + chr(10)
+                + "Checks the foreground app and browser tab title locally."
+                + (
+                    " Checks Windows playback status too."
+                    if self.background_media.isChecked()
+                    else ""
+                )
+            )
         if not ask(
             self,
-            f"Start Direct G-keys for {self.c['active']}?\n\n{description}\n\nThis also remaps the matching number pad keys on every keyboard in other apps, with Num Lock on or off. Dedicated navigation keys stay unchanged. Other mouse assignments are suspended.\n\nStop with {self.c['hotkeys'][3]} or Stop all.",
+            f"{heading}\n\n{description}\n\nThis also remaps the matching number pad keys on every keyboard in other apps, with Num Lock on or off. Dedicated navigation keys stay unchanged. Other mouse assignments are suspended.\n\nStop with {self.c['hotkeys'][3]} or Stop all.",
         ):
             return
         self.ready()
         check(self.device, "Mouse disconnected.")
         self.direct = win.DirectKeys(plan)
         self.watched_pads = {pad(scan, False): route[0] for scan, route in plan.items()}
-        self.gkey_mode = "Direct G-keys"
+        self.gkey_mode = "Auto" if automatic else "Direct G-keys"
         self.enabled = True
+        if automatic:
+            self.auto_group = "Base"
+            self.auto_routes = routes
+            self.playback = Playback() if self.background_media.isChecked() else None
+            self.direct.auto = (routes, self.playback)
+            self.auto_timer.start()
         self.direct_timer.start()
         self.state()
+        if automatic:
+            self.refresh_auto()
         self.direct_status("Waiting for a press • Click in another app to test.")
 
     def direct_status(self, text):
@@ -435,6 +493,13 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        if self.auto_routes:
+            self.auto_timer.stop()
+            if self.playback:
+                self.playback.stop.set()
+                self.playback = None
+            self.auto_routes = None
+            self.auto_label.setText("Off • The selected profile is your fallback.")
         if self.direct:
             self.direct_timer.stop()
             self.direct.close()
@@ -469,6 +534,8 @@ class Runtime:
                 ("Emergency • " if registered else "Unavailable • ") + self.c["hotkeys"][3]
             )
             self.stopkey.setStyleSheet("color:#22C55E" if registered else "color:#F59E0B")
+        self.background_media.setEnabled(not self.auto_routes)
+        self.auto_start.setEnabled(not self.auto_routes)
         self.diag.navigation.setEnabled(not self.gkey_mode)
         self.togglebtn.setText("Disable remapping" if self.enabled else "Enable remapping")
         self.modeinfo.setText(

@@ -1,8 +1,8 @@
 [project]
 name = "zk-m109-pro"
-version = "0.9.7"
+version = "0.9.8"
 description = "Local Windows mouse configuration and diagnostics"
 requires-python = ">=3.11,<3.15"
-dependencies = ["PySide6-Essentials==6.8.3; python_version < '3.14'", "PySide6-Essentials==6.10.2; python_version >= '3.14'"]
+dependencies = ["PySide6-Essentials==6.8.3; python_version < '3.14'", "PySide6-Essentials==6.10.2; python_version >= '3.14'", "winrt-Windows.Foundation==3.2.1; sys_platform == 'win32'", "winrt-Windows.Foundation.Collections==3.2.1; sys_platform == 'win32'", "winrt-Windows.Media.Control==3.2.1; sys_platform == 'win32'", "winrt-Windows.Media==3.2.1; sys_platform == 'win32'", "winrt-Windows.Storage.Streams==3.2.1; sys_platform == 'win32'"]
 [tool.black]
 line-length = 100

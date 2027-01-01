@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.7   /   Windows x64", "muted"),
+            label("v0.9.8   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -341,6 +341,11 @@ class Window(QMainWindow, Runtime):
         ):
             self.start_direct()
             return
+        if was_gkeys == "Auto":
+            self.statusBar().showMessage("Saved • Restart auto switch in Profiles.", 9000)
+            if enable:
+                self.start_direct(automatic=True)
+            return
         if was_gkeys == "Direct G-keys":
             self.statusBar().showMessage(
                 "Saved • Direct G-keys stopped. Use Enable remapping for other buttons.", 9000
@@ -377,6 +382,10 @@ class Window(QMainWindow, Runtime):
             self.commit(c)
 
     def profiles(self):
+        self.auto_label = label("Off • The selected profile is your fallback.", "muted")
+        self.background_media = QCheckBox("Use Media during background playback")
+        self.background_media.setChecked(True)
+        self.auto_start = btn("Start auto switch", lambda: self.start_direct(automatic=True), True)
         self.names = QListWidget()
         self.names.setMinimumHeight(215)
         self.search = QLineEdit()
@@ -384,6 +393,14 @@ class Window(QMainWindow, Runtime):
         self.search.textChanged.connect(self.filter_profiles)
         self.snips = combo([])
         return box(
+            box(
+                row(label("Auto switch • G2 / G3 / G4", "sub"), None, self.auto_start),
+                "Media      •    Play/pause     /     Volume down     /     Volume up",
+                "Documents      •    Undo     /     Redo     /     Paste",
+                self.background_media,
+                self.auto_label,
+                card=True,
+            ),
             box(
                 row(self.search, btn("New profile", lambda: self.manage("profiles", "New"), True)),
                 self.names,
@@ -776,7 +793,7 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.7", "sub"),
+                label("ZK-M109 Pro   /   0.9.8", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
                 "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",

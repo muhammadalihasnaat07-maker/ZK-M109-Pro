@@ -1,5 +1,19 @@
 # Operating guide
 
+## Auto switch for G2, G3 and G4
+
+Exit the previous version from its tray icon. Extract into a fresh folder and open run.bat. Internet is needed for initial setup. Select a fallback profile in the top bar. Original leaves the buttons unchanged outside recognized contexts. Choose **Profiles → Start auto switch** and confirm. Leave the app running. The sidebar shows the last effective layout. The top selector remains the fallback.
+
+| Context | G2 | G3 | G4 |
+|---|---|---|---|
+| Word, Excel, PowerPoint, OneNote, LibreOffice and recognized document tabs | Undo | Redo | Paste |
+| VLC, Spotify, Windows Media Player, recognized media tabs and optional background playback | Play/pause | System volume down | System volume up |
+| Other apps | Selected profile | Selected profile | Selected profile |
+
+Documents take priority over background playback. Uncheck **Use Media during background playback** before starting to use only foreground detection. Windows media sessions are checked locally. Players must publish playback status for background detection. After a pause you have about six seconds to resume before fallback, unless the media window remains active. Playback controls target Windows' media session. Browser matching uses common title strings including YouTube and Google Docs, so custom or localized titles may be missed or misclassified. Window titles are never saved. The app checks focus about every 200 ms.
+
+Auto switch uses the Direct G-keys layout. Matching physical keypad keys on all keyboards also change. Only Single assignments on G2–G4 run. Other buttons pass through. Use Stop all to exit. Saving changes, changing profiles, disconnecting or exiting stops automatic switching. Start it again in Profiles when needed.
+
 ## Direct G-keys for the confirmed ZK-M109 layout
 
 Exit the old app from its tray icon. Extract to a new folder and open run.bat. Select Gaming or an editable profile. In Button Assignment, choose G2, G3 or G4 and Single. Use **Apply assignment** for the first edits, then **Save and start G2–G4** on the final edit. Review the list of saved actions before confirming. Any unassigned buttons pass through. Keep the utility running and focus another app. Direct G-keys ON appears in the sidebar.
