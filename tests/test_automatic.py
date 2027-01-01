@@ -36,3 +36,31 @@ class Automatic(unittest.TestCase):
         f.plan = {}
         self.assertTrue(f.handle(80, 40, 128, None, None))
         self.assertFalse(f.handle(80, 40, 0, None, None))
+
+
+class VolumeTests(unittest.TestCase):
+    def test_taps_and_holds(self):
+        from core.direct import MediaVolume
+
+        v = MediaVolume()
+        for scan, tap, hold in [(80, "Volume down", "Volume up"), (81, "Volume up", "Volume down")]:
+            v.press(scan, 1, 0)
+            self.assertIsNone(v.update(350, 1, True))
+            self.assertEqual(v.update(399, 1, True, True), tap)
+            v.press(scan, 1, 0)
+            self.assertEqual(v.update(400, 1, True), hold)
+            self.assertIsNone(v.update(519, 1, True))
+            self.assertEqual(v.update(520, 1, True), hold)
+            self.assertIsNone(v.update(540, 1, True, True))
+            self.assertIsNone(v.update(900, 1, True))
+            v.press(scan, 1, 0)
+            self.assertEqual(v.update(401, 1, True, True), hold)
+
+    def test_volume_cancel(self):
+        from core.direct import MediaVolume
+
+        v = MediaVolume()
+        for hwnd, media in [(2, True), (1, False)]:
+            v.press(80, 1, 0)
+            self.assertIsNone(v.update(500, hwnd, media))
+            self.assertIsNone(v.update(600, 1, True, True))

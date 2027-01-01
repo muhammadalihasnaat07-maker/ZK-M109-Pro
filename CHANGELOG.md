@@ -1,3 +1,7 @@
+# 0.9.9 · Media volume holds
+
+Hold G3 to raise volume or G4 to lower it. Short taps keep their existing directions.
+
 # 0.9.8 · Auto switch
 
 Added session-only Documents and Media layouts with optional Windows media session detection and restoration of the selected fallback.

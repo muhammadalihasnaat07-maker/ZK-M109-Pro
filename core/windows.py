@@ -478,7 +478,12 @@ class DirectKeys:
 
     def run(self):
         hook = None
-        dispatch = 0x8001
+        from .direct import MediaVolume
+
+        volume = MediaVolume()
+        timer = None
+        dispatch, release = 0x8001, 0x8002
+        U.SetTimer.restype = C.c_size_t
 
         def post(scan):
             hwnd = U.GetForegroundWindow() if self.auto else 0
@@ -492,6 +497,9 @@ class DirectKeys:
                 if code == 0 and not self.done.is_set():
                     vk, scan, flags = struct.unpack("<III", C.string_at(addr, 12))
                     if self.filter.handle(scan, vk, flags, app_foreground, post):
+                        if self.auto and scan in (80, 81) and flags & 128:
+                            if not U.PostThreadMessageW(self.tid, release, scan, 0):
+                                raise OSError("Unable to queue button release")
                         return 1
             except Exception:
                 self.done.set()
@@ -511,7 +519,30 @@ class DirectKeys:
             while not self.done.is_set():
                 if U.GetMessageW(ref(msg), None, 0, 0) <= 0:
                     break
-                if self.done.is_set() or msg.message != dispatch:
+                if self.done.is_set():
+                    break
+                if msg.message in (release, 0x113):
+                    scan = volume.scan
+                    released = msg.message == release
+                    if (
+                        scan is None
+                        or (released and msg.wParam != scan)
+                        or (not released and msg.wParam != timer)
+                    ):
+                        continue
+                    if not released and scan not in self.filter.held:
+                        continue
+                    _, playback = self.auto
+                    media = active_category(playback and playback.playing()) == "Media"
+                    action = volume.update(now(), U.GetForegroundWindow(), media, released)
+                    if volume.scan is None:
+                        U.KillTimer(None, C.c_size_t(timer))
+                        timer = None
+                    if action and not self.done.is_set() and (released or scan in self.filter.held):
+                        perform(action, "", output)
+                        self.events.put((scan, f"Media • G{scan-77} • sent {action}"))
+                    continue
+                if msg.message != dispatch:
                     continue
                 scan = msg.wParam
                 auto = self.auto
@@ -528,6 +559,13 @@ class DirectKeys:
                         continue
                     b, k, v = routes[group][scan]
                     prefix = group + " • "
+                    if group == "Media" and scan in (80, 81):
+                        volume.press(scan, msg.lParam, now())
+                        if not timer:
+                            timer = U.SetTimer(None, 0, 40, None)
+                            if not timer:
+                                raise C.WinError()
+                        continue
                 else:
                     b, k, v = self.filter.plan[scan]
                 if app_foreground():
@@ -540,6 +578,8 @@ class DirectKeys:
         except Exception as e:
             self.error = f"Direct G-keys stopped • {e}"
         finally:
+            if timer:
+                U.KillTimer(None, C.c_size_t(timer))
             if hook:
                 U.UnhookWindowsHookEx(P(hook))
             if not self.done.is_set():

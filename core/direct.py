@@ -52,3 +52,35 @@ class ScanFilter:
             return False
         self.held.add(scan)
         return True
+
+
+class MediaVolume:
+    """Defer the tap until release so a hold never steps the wrong way."""
+
+    delay = 400
+    interval = 120
+
+    def __init__(self):
+        self.scan = None
+
+    def press(self, scan, hwnd, timestamp):
+        self.scan = scan
+        self.hwnd = hwnd
+        self.due = timestamp + self.delay
+        self.repeated = False
+
+    def update(self, timestamp, hwnd, media, release=False):
+        scan = self.scan
+        if scan is None or hwnd != self.hwnd or not media:
+            self.scan = None
+            return None
+        if release:
+            self.scan = None
+            if self.repeated:
+                return None
+        elif timestamp < self.due:
+            return None
+        long_press = timestamp >= self.due or self.repeated
+        self.repeated = True
+        self.due = timestamp + self.interval
+        return "Volume up" if (scan == 80) == long_press else "Volume down"

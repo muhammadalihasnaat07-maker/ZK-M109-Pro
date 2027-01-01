@@ -261,6 +261,7 @@ class NativeTests(unittest.TestCase):
             ptr._obj.wParam = scan
             return int(message != 18)
 
+        self.u.SetTimer.return_value = 123
         self.u.GetMessageW.side_effect = get
         self.u.PostThreadMessageW.side_effect = post
         self.u.GetForegroundWindow.return_value = 1
@@ -291,6 +292,26 @@ class NativeTests(unittest.TestCase):
                         self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
                     self.assertIn("Volume down", worker.events.get(timeout=2)[1])
                     self.assertEqual(struct.unpack_from("<H", result[5], 8)[0], 174)
+                    from threading import Event
+
+                    armed = Event()
+                    stopped = Event()
+                    self.u.SetTimer.side_effect = lambda *args: armed.set() or 123
+                    self.u.KillTimer.side_effect = lambda *args: stopped.set() or 1
+                    with patch.object(self.win, "now", return_value=0) as clock:
+                        packet = C.create_string_buffer(struct.pack("<4I", 40, 80, 0, 0))
+                        self.assertEqual(cb(0, 256, C.addressof(packet)), 1)
+                        self.assertTrue(armed.wait(1))
+                        for t in (410, 540):
+                            clock.return_value = t
+                            events.put((0x113, 123, 0))
+                            self.assertIn("Volume up", worker.events.get(timeout=2)[1])
+                        packet = C.create_string_buffer(struct.pack("<4I", 40, 80, 128, 0))
+                        self.assertEqual(cb(0, 257, C.addressof(packet)), 1)
+                        self.assertTrue(stopped.wait(1))
+                        self.assertEqual(
+                            [struct.unpack_from("<H", buf, 8)[0] for buf in result[7:]], [175] * 4
+                        )
             finally:
                 worker.close()
             self.assertFalse(worker.thread.is_alive())
