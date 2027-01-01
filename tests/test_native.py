@@ -144,3 +144,16 @@ class NativeTests(unittest.TestCase):
                     self.app.input_event.assert_called_with(
                         None if extended else f"Pad{i+1}", not release, "VK" + str(vk)
                     )
+
+    def test_real_tab_and_pad2_are_distinct(self):
+        for scan, vk, name in [
+            (15, 9, "Tab"),
+            (80, 40, "Pad2"),
+            (80, 98, "Pad2"),
+            (15, 65, "Other"),
+        ]:
+            self.feed(1, 1, struct.pack("<4H", scan, 0, 0, vk))
+            self.app.observe.assert_called_with(name, True, f"SC {scan:03X}  VK {vk:02X}")
+        self.app.observe.reset_mock()
+        self.feed(1, 2, struct.pack("<4H", 15, 0, 0, 9))
+        self.app.observe.assert_not_called()

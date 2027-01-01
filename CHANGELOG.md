@@ -1,3 +1,7 @@
+# 0.9.4 · G3 identification
+
+Added a two-press check for G3 using the selected device. Plain Tab support requires calibration and separate permission. Keypad 2 remains the default until the signal is measured and saved.
+
 # 0.9.3 · G-key assignment and testing
 
 Protected dropdowns against keypad navigation and accidental wheel changes. Added Apply and enable, optional confirmed removal of competing triggers and a G-key check that pauses output. Diagnostics displays the intercepted keypad signal alongside the dispatched action.

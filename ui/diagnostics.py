@@ -61,7 +61,7 @@ class KeyCheck(QDialog):
                 label(app.c["active"] + "   /   Saved actions", "title"),
                 mode,
                 *content,
-                "Actions are paused here. Mouse means the selected device sent a signal. Intercepted means the shared hook blocked the keypad key. Close to resume.",
+                "Actions are paused here. Mouse means the selected device sent a signal. Intercepted means the shared hook blocked the matching key. Close to resume.",
                 btn("Close", self.accept, True),
             )
         )
@@ -71,6 +71,8 @@ class KeyCheck(QDialog):
 
     def raw(self, signal, button):
         self.received.add(signal)
+        if signal == "Tab" and not button:
+            self.setWindowTitle("Tab detected • Close and use Identify G3")
 
     def update_rows(self):
         for signal, status in self.rows.values():
@@ -108,6 +110,7 @@ class Diagnostics(QFrame):
         self.timer.timeout.connect(self.update_stats)
         self.wizard = None
         self.side_capture = None
+        self.g3_capture = None
         self.last_action = label("Test remapping in another app. Actions appear here.", "muted")
         self.reset()
         QVBoxLayout(self).addWidget(
@@ -131,7 +134,11 @@ class Diagnostics(QFrame):
                         btn("Clear", self.clear),
                         btn("Export", self.export),
                     ),
-                    row(self.last_action, btn("Check G2–G4", self.check_keys)),
+                    row(
+                        self.last_action,
+                        btn("Identify G3", self.identify_g3, True),
+                        btn("Check G2–G4", self.check_keys),
+                    ),
                     self.view,
                     card=True,
                 ),
@@ -225,12 +232,108 @@ class Diagnostics(QFrame):
                 self.clicks += 1
             elif self.press:
                 self.duration = t - self.press
+        if self.g3_capture:
+            self.g3_capture(signal, down, desc)
         if self.side_capture:
             self.side_capture(signal, down)
         if self.wizard and down and signal in SIGNALS:
             self.wizard = None
             self.candidate = signal
             self.detect.setText("Received   •   " + SIGNAL_NAMES.get(signal, signal))
+
+    def identify_g3(self):
+        app = self.app
+        device = app.device
+        check(device, "Select the connected mouse first.")
+        check(not app.studio.rec, "Finish recording first.")
+        app.stop()
+        d = QDialog(self)
+        d.setWindowTitle("Identify G3")
+        d.setFixedWidth(510)
+        title = label("", "sub")
+        events = QPlainTextEdit()
+        events.setReadOnly(True)
+        events.setMaximumBlockCount(12)
+        events.setFixedHeight(120)
+        save = btn("Save G3 signal", d.accept, True)
+        save.setAutoDefault(False)
+        state = {}
+
+        def reset():
+            state.update(key=None, down=False, count=0, invalid=False)
+            events.clear()
+            save.setEnabled(False)
+            title.setText("Press and release G3 twice, slowly.")
+
+        def capture(signal, down, description):
+            if device != app.device:
+                d.reject()
+                return
+            if signal in MOUSE:
+                return
+            events.appendPlainText(f"{signal}  {'DOWN' if down else 'UP'}   {description}")
+            if state["invalid"]:
+                return
+            if signal not in G3_INPUTS or state["key"] not in (None, signal):
+                title.setText(
+                    "Mixed or unknown signals. Do not assign Tab. Try again or share the readings."
+                )
+                state["invalid"] = True
+                save.setEnabled(False)
+                return
+            if down:
+                state.update(key=signal, down=True)
+                save.setEnabled(False)
+                title.setText("Release G3")
+            elif state["down"]:
+                state["down"] = False
+                state["count"] += 1
+                if state["count"] < 2:
+                    title.setText("Press and release G3 once more")
+                    return
+                title.setText(
+                    "Detected "
+                    + signal
+                    + (
+                        " • Plain keyboard Tab would also be affected. Separate permission required."
+                        if signal == "Tab"
+                        else " • Save to use this signal for G3."
+                    )
+                )
+                save.setEnabled(True)
+
+        reset()
+        QVBoxLayout(d).addWidget(
+            box(
+                title,
+                "Only input from the selected mouse is shown. Remapping is off. Avoid other buttons during this check.",
+                events,
+                "Current G3 signal   •   " + app.c["signals"].get("G3", "Unknown"),
+                "Saved actions   •   " + summary(app.c, "G3"),
+                row(btn("Start over", reset), btn("Cancel", d.reject), save),
+                card=True,
+            )
+        )
+        self.g3_capture = capture
+        try:
+            accepted = d.exec()
+        finally:
+            self.g3_capture = None
+            d.deleteLater()
+        if accepted:
+            check(
+                device == app.device
+                and not state["invalid"]
+                and not state["down"]
+                and state["count"] >= 2,
+                "Repeat the signal check.",
+            )
+            app.commit(g3_layout(app.c, state["key"]))
+            app.pick("G3")
+            app.trigger.setCurrentText("Single")
+            app.statusBar().showMessage(
+                "G3 calibrated. Choose your action and click Apply and enable.", 9000
+            )
 
     def check_keys(self):
         app = self.app

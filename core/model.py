@@ -10,6 +10,8 @@ XBUTTONS = {1: "Lower arrow", 2: "Upper arrow"}
 ARROWS = ["Upper arrow", "Lower arrow"]
 SIGNAL_NAMES = {"Lower arrow": "XButton1 (Back)", "Upper arrow": "XButton2 (Forward)"}
 SIGNALS = MOUSE + ["Pad1", "Pad2", "Pad3", "Pad4"]
+SIGNAL_NAMES["Tab"] = "Tab (SC 00F)"
+G3_INPUTS = (*SIGNALS[7:], "Tab")
 SIDE_KEYS = ["G2", "G3", "G4"]
 TRIGGERS = ["Single", "Double", "Long", "Hold", "Repeat", "Release", "Combo"]
 KEYS = {chr(i): i for i in [*range(65, 91), *range(48, 58)]}
@@ -317,6 +319,16 @@ def upgrade(c):
     return out
 
 
+def g3_layout(c, signal):
+    check(signal in G3_INPUTS, "Use a confirmed keypad or Tab signal.")
+    new = deepcopy(c)
+    mapping = new["signals"]
+    other = next((b for b, v in mapping.items() if b != "G3" and v == signal), None)
+    check(not other, f"Already assigned to {other}. Use Set up G2–G4 to confirm the order.")
+    mapping["G3"] = signal
+    return validate(new)
+
+
 def arrow_layout(c, signals):
     check(len(signals) == 2 and set(signals) == set(ARROWS), "Press each arrow once.")
     new = deepcopy(c)
@@ -393,7 +405,8 @@ def validate(c):
     check(
         type(s) == dict
         and set(s) <= set(BUTTONS)
-        and set(s.values()) <= set(SIGNALS)
+        and set(s.values()) <= set(SIGNALS) | {"Tab"}
+        and ("Tab" not in s.values() or s.get("G3") == "Tab")
         and len(s) == len(set(s.values()))
         and s.get("Left") == "Left"
         and set(MOUSE) <= set(s)

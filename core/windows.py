@@ -26,6 +26,10 @@ def app_foreground():
     return pid.value == os.getpid()
 
 
+def modifier_down():
+    return any(U.GetAsyncKeyState(key) & 0x8000 for key in (16, 17, 18, 91, 92))
+
+
 def over_app(x, y):
     U.WindowFromPoint.restype = P
     h = U.WindowFromPoint(W.POINT(x, y))
@@ -242,7 +246,11 @@ class Native(QAbstractNativeEventFilter):
                 self.app.observe(MOUSE[5 if delta > 0 else 6], True, "wheel")
         elif kind == 1:
             scan, f, _, vk = struct.unpack_from("<4H", data)
-            self.app.observe(pad(scan, f & 6) or "Other", not f & 1, f"SC {scan:03X}  VK {vk:02X}")
+            self.app.observe(
+                keyboard_signal(scan, f & 6, vk) or "Other",
+                not f & 1,
+                f"SC {scan:03X}  VK {vk:02X}",
+            )
         else:
             for r in reports(data[8:], *struct.unpack_from("<II", data)):
                 self.app.hexreport(handle, r)
@@ -264,7 +272,7 @@ class Native(QAbstractNativeEventFilter):
                     if code == 0:
                         a, b, c, d = struct.unpack("<4I", C.string_at(addr, 16))
                         if keyboard and not c & 16:
-                            signal = pad(b, c & 1)
+                            signal = keyboard_signal(b, c & 1, a)
                             if self.app.input_event(signal, not c & 128, "VK" + str(a)):
                                 return 1
                         elif not keyboard and not d & 1:

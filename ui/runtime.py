@@ -13,6 +13,7 @@ class Runtime:
         self.handles = {}
         self.native = None
         self.shared = False
+        self.tab_consent = False
         self.enabled = False
         self.gesture = None
         self.temporary = None
@@ -133,9 +134,13 @@ class Runtime:
     def observe(self, s, down, desc):
         b = self.physical(s)
         self.diag.event_input(b or "Unknown", down, desc, s)
-        if down and s in SIGNALS[7:]:
+        if down and s in G3_INPUTS:
             if self.key_test is not None:
                 self.key_test.raw(s, b)
+            elif s == "Tab" and not b:
+                self.diag.last_action.setText(
+                    "Tab received from the mouse. Use Identify G3 to confirm."
+                )
             elif not self.enabled:
                 self.diag.last_action.setText(
                     f"{b or s} • Remapping OFF. Use Apply and enable in Button Assignment."
@@ -185,12 +190,24 @@ class Runtime:
                     now(), "Wheel" if s in MOUSE[5:] else k + (" down" if down else " up"), vk or s
                 )
             return False
+        if s == "Tab":
+            if not self.tab_consent or self.c["signals"].get("G3") != "Tab":
+                return False
+            # Keep modified shortcuts and their repeats native. If a bare press
+            # was consumed, still pair its release even if a modifier changed.
+            if (
+                down
+                and s not in self.key_test_down
+                and not (self.gesture and "G3" in self.gesture.down)
+            ):
+                if win.modifier_down():
+                    return False
         if self.key_test is not None:
             # Test only inside the focused dialog. Never execute actions while testing.
             if not down and s in self.key_test_down:
                 self.key_test_down.discard(s)
                 return True
-            if down and s in SIGNALS[7:] and win.app_foreground():
+            if down and s in G3_INPUTS and win.app_foreground():
                 if s not in self.key_test_down:
                     self.key_test_down.add(s)
                     self.key_test.intercepted.add(s)
@@ -209,7 +226,7 @@ class Runtime:
         t = now()
         used = self.gesture.event(b, down, t)
         if used:
-            if down and s in SIGNALS[7:]:
+            if down and s in G3_INPUTS:
                 self.last_key_route[b] = s
             if s.startswith("Scroll"):
                 self.gesture.event(b, False, t)
@@ -253,6 +270,7 @@ class Runtime:
         if self.enabled:
             self.stop()
             return
+        check(self.diag.g3_capture is None, "Finish identifying G3 first.")
         check(self.key_test is None, "Close the G-key check first.")
         self.ready()
         check(self.shared, "Choose Shared Input explicitly in Settings. Mouse Only monitors input.")
@@ -265,6 +283,14 @@ class Runtime:
             "Choose a profile with an assignment on a recognized button.",
         )
         check(not self.studio.rec, "Finish recording first.")
+        if self.c["signals"].get("G3") == "Tab" and not self.tab_consent:
+            self.tab_consent = ask(
+                self,
+                "G3 is calibrated as Tab. Remapping it will also replace plain Tab on ALL physical keyboards outside this app. Modified shortcuts such as Alt+Tab are excluded. Allow this until you stop remapping?",
+            )
+            if not self.tab_consent:
+                self.statusBar().showMessage("Tab permission declined. Remapping stays off.", 8000)
+                return
         self.newgesture(self.c["active"])
         self.native.listen(True)
         self.enabled = True
@@ -272,6 +298,7 @@ class Runtime:
         self.statusBar().showMessage("Remapping ON • Test in another app such as Notepad", 8000)
 
     def stop(self):
+        self.tab_consent = False
         self.enabled = False
         if self.key_test is not None:
             self.key_test.reject()
@@ -293,6 +320,7 @@ class Runtime:
         self.modeinfo.setText(
             ("Shared Input" if self.shared else "Mouse Only")
             + ("   •   ON" if self.enabled else "   •   OFF")
+            + ("  /  Tab shared" if self.tab_consent else "")
         )
 
     def play(self, b, m, t):

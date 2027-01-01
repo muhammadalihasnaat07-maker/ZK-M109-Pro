@@ -12,6 +12,12 @@ Choose Diagnostics → Set up arrows. Press and release the arrow nearest the ca
 
 Select Productivity. In Button Assignment check that Upper arrow uses Single → Forward and Lower arrow uses Single → Back. Apply any changes, then enable remapping. Shared Input affects other mice and matching keyboard keys. To test, visit three pages in the same browser tab and go back once using the browser toolbar. The upper arrow should take you forward and the lower arrow should return you. Original leaves Windows behavior unchanged.
 
+## G3 produces Tab
+
+Choose Diagnostics → Identify G3. The application stops remapping. Press G3 twice with full releases. The dialog shows the current signal, the saved actions and the input reported by the selected device. If two matching presses produce Tab (SC 00F, VK 09) or a recognized keypad signal, save it. If the readings differ, take a screenshot and leave the setting unchanged. Identify G3 separately after any full keypad calibration.
+
+Select an editable profile, set G3 to Single and choose the desired action. Check for other triggers, particularly Release. Select Apply and enable. Test outside the utility. Shared Input can affect matching keyboard keys. When G3 is calibrated as Tab, an additional prompt asks before enabling global plain Tab replacement. Declining leaves remapping off. This cannot isolate the mouse from the physical keyboard. Modified Tab combinations are passed through when a modifier is held at the initial press. Stop all clears the Tab permission. The Check G2–G4 window pauses actions, so close it before testing in Notepad.
+
 ## Check the saved G-key actions
 
 G2, G3 and G4 often send keypad 1, 2 and 3. With Num Lock off these normally act like End, Down and Page Down. The editor now ignores these navigation keys on closed selectors. For one action per press choose Single. If the editor lists additional triggers, select Remove other triggers for this button only if you want to discard those mappings. Confirm the change.

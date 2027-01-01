@@ -304,3 +304,87 @@ class Interface(unittest.TestCase):
             w.apply_on.click()
         self.assertFalse(w.enabled)
         self.assertEqual(w.c["profiles"]["Gaming"]["G3"]["Single"], ["Scroll down", ""])
+
+    def test_identify_g3_twice(self):
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Gaming")
+        seen = []
+
+        def simulate():
+            d = QApplication.activeModalWidget()
+            save = next(b for b in d.findChildren(QPushButton) if b.text() == "Save G3 signal")
+            for down in [True, True, False, True, False]:
+                w.observe("Tab", down, "SC 00F VK 09")
+                seen.append(save.isEnabled())
+            if save.isEnabled():
+                save.click()
+            else:
+                d.reject()
+
+        QTimer.singleShot(30, simulate)
+        w.diag.identify_g3()
+        self.assertEqual(seen, [False, False, False, False, True])
+        self.assertEqual(w.physical("Tab"), "G3")
+        self.assertIsNone(w.physical("Pad2"))
+        self.assertEqual(w.target(), ("G3", "Single"))
+        self.assertFalse(w.tab_consent)
+        self.assertFalse(w.enabled)
+        self.assertEqual(w.arg.currentText(), "E")
+
+    def test_mixed_g3_rejected(self):
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        seen = []
+
+        def simulate():
+            d = QApplication.activeModalWidget()
+            for signal in ["Tab", "Pad2", "Tab"]:
+                for down in (True, False):
+                    w.observe(signal, down, "test")
+            seen.append(
+                next(
+                    b for b in d.findChildren(QPushButton) if b.text() == "Save G3 signal"
+                ).isEnabled()
+            )
+            d.reject()
+
+        QTimer.singleShot(20, simulate)
+        w.diag.identify_g3()
+        self.assertEqual(seen, [False])
+        self.assertEqual(w.physical("Pad2"), "G3")
+
+    def test_tab_consent_and_modifiers(self):
+        from unittest.mock import MagicMock
+
+        w = self.w
+        w.connected({1: ("MI_00", "a", 1, 2, None)})
+        w.activate("Gaming")
+        w.native = MagicMock(ids=[104])
+        w.shared = True
+        w.toggle()
+        self.assertFalse(w.input_event("Tab", True, "VK9"))
+        w.commit(g3_layout(w.c, "Tab"))
+        with patch("ui.runtime.ask", return_value=False):
+            w.toggle()
+        self.assertFalse(w.enabled)
+        with (
+            patch("ui.runtime.ask", return_value=True),
+            patch("ui.runtime.win", create=True) as api,
+        ):
+            api.app_foreground.return_value = False
+            api.modifier_down.return_value = True
+            w.toggle()
+            self.assertFalse(w.input_event("Tab", True, "VK9"))
+            self.assertFalse(w.input_event("Tab", False, "VK9"))
+            api.modifier_down.return_value = False
+            self.assertTrue(w.input_event("Tab", True, "VK9"))
+            self.assertTrue(w.input_event("Tab", False, "VK9"))
+            w.tick()
+            self.assertEqual(
+                [c.args for c in api.output.call_args_list],
+                [("Key down", "VK69"), ("Key up", "VK69")],
+            )
+            w.stop()
+            self.assertFalse(w.tab_consent)
+            self.assertFalse(w.input_event("Tab", True, "VK9"))

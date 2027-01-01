@@ -10,6 +10,13 @@ def pad(scan, extended):
     return None if extended else {79: "Pad1", 80: "Pad2", 81: "Pad3", 75: "Pad4"}.get(scan)
 
 
+def keyboard_signal(scan, extended, vk):
+    # A real Tab is not the same as the keypad Down key.
+    if vk == 9:
+        return "Tab" if scan == 0x0F and not extended else None
+    return pad(scan, extended)
+
+
 def reports(data, size, count):
     check(size > 0 and size * count <= len(data))
     return [data[i * size : (i + 1) * size] for i in range(count)]
