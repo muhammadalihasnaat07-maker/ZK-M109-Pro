@@ -1,3 +1,7 @@
+# 0.9.12 · Document shortcuts
+
+G2 copies on one press and pastes on two. G3 redoes and G4 undoes.
+
 # 0.9.11 · Media playlist controls
 
 Triple-tap G3 for next or G4 for previous. Volume taps wait 300 ms for another press.

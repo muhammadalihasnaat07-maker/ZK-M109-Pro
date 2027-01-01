@@ -550,7 +550,7 @@ class Interface(unittest.TestCase):
             self.assertTrue(w.enabled)
             for name, expected in [
                 ("Media", ["Play/pause", "Volume up", "Volume down"]),
-                ("Documents", ["Undo", "Redo", "Paste"]),
+                ("Documents", ["Copy", "Redo", "Undo"]),
                 ("Base", ["Shortcut"] * 3),
             ]:
                 api.active_category.return_value = name
@@ -577,6 +577,6 @@ class Interface(unittest.TestCase):
             self.assertEqual(w.direct.filter.plan, {})
             api.active_category.return_value = "Documents"
             w.refresh_auto()
-            self.assertEqual(w.direct.filter.plan[81], ("G4", "Paste", ""))
+            self.assertEqual(w.direct.filter.plan[81], ("G4", "Undo", ""))
             w.connected({})
             self.assertIsNone(w.auto_routes)

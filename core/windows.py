@@ -478,8 +478,10 @@ class DirectKeys:
 
     def run(self):
         hook = None
-        from .direct import MediaVolume
+        from .direct import MediaVolume, DocumentG2
 
+        doc = DocumentG2()
+        doc_timer = None
         volume = MediaVolume()
         timer = None
         dispatch, release = 0x8001, 0x8002
@@ -491,6 +493,20 @@ class DirectKeys:
                     break
                 perform(action, "", output)
                 self.events.put((key, f"Media • G{key-77} • sent {action}"))
+
+        def document_input(group, hwnd, scan=None):
+            nonlocal doc_timer
+            action = doc.step(hwnd, group == "Documents", now(), scan)
+            if doc.window and not doc_timer:
+                doc_timer = U.SetTimer(None, 0, 30, None)
+                if not doc_timer:
+                    raise C.WinError()
+            elif not doc.window and doc_timer:
+                U.KillTimer(None, C.c_size_t(doc_timer))
+                doc_timer = None
+            if action and not self.done.is_set() and hwnd == U.GetForegroundWindow():
+                perform(action, "", output)
+                self.events.put((79, f"Documents • G2 • sent {action}"))
 
         def post(scan):
             hwnd = U.GetForegroundWindow() if self.auto else 0
@@ -528,6 +544,12 @@ class DirectKeys:
                     break
                 if self.done.is_set():
                     break
+                if msg.message == 0x113 and doc_timer and msg.wParam == doc_timer:
+                    _, playback = self.auto
+                    document_input(
+                        active_category(playback and playback.playing()), U.GetForegroundWindow()
+                    )
+                    continue
                 if msg.message in (release, 0x113):
                     scan = volume.scan
                     released = msg.message == release
@@ -563,6 +585,9 @@ class DirectKeys:
                     ):
                         self.events.put((scan, "Focus changed • Press again."))
                         continue
+                    document_input(group, msg.lParam, scan)
+                    if group == "Documents" and scan == 79:
+                        continue
                     b, k, v = routes[group][scan]
                     prefix = group + " • "
                     if group == "Media" and scan in (80, 81):
@@ -584,6 +609,8 @@ class DirectKeys:
         except Exception as e:
             self.error = f"Direct G-keys stopped • {e}"
         finally:
+            if doc_timer:
+                U.KillTimer(None, C.c_size_t(doc_timer))
             if timer:
                 U.KillTimer(None, C.c_size_t(timer))
             if hook:

@@ -20,7 +20,7 @@ class Automatic(unittest.TestCase):
         mapping = plans(defaults(), {})
         for name, expected in [
             ("Media", [[179], [175], [174]]),
-            ("Documents", [[17, 90], [17, 89], [17, 86]]),
+            ("Documents", [[17, 67], [17, 89], [17, 90]]),
         ]:
             for scan, keys in zip([79, 80, 81], expected):
                 events = []
@@ -79,3 +79,20 @@ class VolumeTests(unittest.TestCase):
         self.assertEqual(self.tap(81, 300), [(80, "Volume up")] * 2)
         self.assertEqual(self.v.update(660, 1, True), [(81, "Volume down")])
         self.assertEqual(self.tap(80, 700) + self.tap(80, 1100), [(80, "Volume up")])
+
+
+class DocumentTests(unittest.TestCase):
+    def test_single_double_and_cancel(self):
+        from core.direct import DocumentG2
+
+        d = DocumentG2()
+        self.assertIsNone(d.step(1, True, 0, 79))
+        self.assertIsNone(d.step(1, True, 299))
+        self.assertEqual(d.step(1, True, 300), "Copy")
+        self.assertIsNone(d.step(1, True, 500, 79))
+        self.assertEqual(d.step(1, True, 700, 79), "Paste")
+        self.assertIsNone(d.step(1, True, 1000))
+        d.step(1, True, 1200, 79)
+        self.assertIsNone(d.step(2, True, 1600))
+        d.step(2, True, 1800, 79)
+        self.assertIsNone(d.step(2, False, 2200))

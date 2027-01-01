@@ -120,3 +120,31 @@ class MediaVolume:
         self.due = timestamp + self.interval
         self.count += 1
         return self.steps()
+
+
+class DocumentG2:
+    """Wait for a second press before sending Copy."""
+
+    gap = 300
+
+    def __init__(self):
+        self.window = None
+        self.due = 0
+
+    def step(self, hwnd, documents, timestamp, scan=None):
+        if not documents or self.window != hwnd:
+            self.window = None
+        if not documents or not hwnd:
+            return None
+        action = None
+        if self.window:
+            if scan == 79 and timestamp < self.due:
+                self.window = None
+                return "Paste"
+            if scan is not None or timestamp >= self.due:
+                self.window = None
+                action = "Copy"
+        if scan == 79:
+            self.window = hwnd
+            self.due = timestamp + self.gap
+        return action

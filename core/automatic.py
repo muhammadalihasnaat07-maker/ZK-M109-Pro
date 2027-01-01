@@ -45,7 +45,7 @@ MEDIA = {
 }
 BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"}
 RULES = {
-    "Documents": ("Undo", "Redo", "Paste"),
+    "Documents": ("Copy", "Redo", "Undo"),
     "Media": ("Play/pause", "Volume up", "Volume down"),
 }
 
@@ -92,6 +92,10 @@ def category(exe, title, playing):
 
 
 def plans(config, base):
+    check(
+        all(set(chord(PRESETS["Paste"])) != set(chord(h)) for h in config["hotkeys"]),
+        "Change the app shortcut that conflicts with Paste first.",
+    )
     result = {"Base": base}
     for name, actions in RULES.items():
         result[name] = {}

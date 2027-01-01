@@ -1,4 +1,4 @@
-# ZK-M109 Pro · 0.9.11
+# ZK-M109 Pro · 0.9.12
 
 ## Auto switch for G2, G3 and G4
 
@@ -6,9 +6,11 @@ Exit the previous version from its tray icon. Extract into a fresh folder and op
 
 | Context | G2 | G3 | G4 |
 |---|---|---|---|
-| Word, Excel, PowerPoint, OneNote, LibreOffice and recognized document tabs | Undo | Redo | Paste |
+| Word, Excel, PowerPoint, OneNote, LibreOffice and recognized document tabs | Copy once, Paste on double press | Redo | Undo |
 | VLC, Spotify, Windows Media Player, recognized media tabs and optional background playback | Play/pause | System volume up | System volume down |
 | Other apps | Selected profile | Selected profile | Selected profile |
+
+**Documents** — Press G2 once and wait about 0.3 seconds for Copy before changing selection or window. Press G2 twice within 0.3 seconds for Paste only. Switching windows cancels a pending copy.
 
 **Media only** — Tap G3 to raise the volume once or G4 to lower it once. Hold G3 to raise the volume continuously or G4 to lower it. Repeating starts after 0.4 seconds and continues every 0.12 seconds until release. Triple-tap G3 for Next track or G4 for Previous track. Leave less than 0.3 seconds between release and the next press. Single and double taps take effect about 0.3 seconds after the last release. Triple taps skip without changing volume. The player must support Windows track commands for music or video playlists. This also affects the matching keypad keys.
 

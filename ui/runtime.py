@@ -347,7 +347,7 @@ class Runtime:
         if automatic:
             heading = "Start automatic G2–G4 switching?"
             description = (
-                "Documents • Undo / Redo / Paste"
+                "Documents • Copy (double press to paste) / Redo / Undo"
                 + chr(10)
                 + "Media taps • Play/pause / Volume up / Volume down\nHold G3 to raise volume or G4 to lower it.\nTriple tap G3 for next or G4 for previous."
                 + chr(10)

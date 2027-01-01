@@ -326,6 +326,27 @@ class NativeTests(unittest.TestCase):
                             [struct.unpack_from("<H", buf, 8)[0] for buf in result[start:]],
                             [175] * 4,
                         )
+                with (
+                    patch.object(self.win, "active_category", return_value="Documents"),
+                    patch.object(self.win, "now", return_value=0) as clock,
+                ):
+                    start = len(result)
+                    tap(79, 35)
+                    tap(79, 35)
+                    self.assertIn("Paste", worker.events.get(timeout=2)[1])
+                    self.assertEqual(
+                        [struct.unpack_from("<H", x, 8)[0] for x in result[start:]],
+                        [17, 86, 86, 17],
+                    )
+                    armed.clear()
+                    tap(79, 35)
+                    self.assertTrue(armed.wait(1))
+                    clock.return_value = 310
+                    events.put((0x113, 123, 0))
+                    self.assertIn("Copy", worker.events.get(timeout=2)[1])
+                    for scan, vk, name in [(80, 40, "Redo"), (81, 34, "Undo")]:
+                        tap(scan, vk)
+                        self.assertIn(name, worker.events.get(timeout=2)[1])
             finally:
                 worker.close()
             self.assertFalse(worker.thread.is_alive())
