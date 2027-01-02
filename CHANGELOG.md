@@ -1,3 +1,7 @@
+# 0.9.19 · Editable press actions
+
+Set single, double, triple and long presses for G2–G4 in every profile. Media and Documents now appear in the saved profile list. Existing custom profiles with the same names are preserved under numbered names.
+
 # 0.9.15 · Gaming and tray startup
 
 Edit Gaming shortcuts and executable names in Profiles. Windows sign-in launches to the notification area. The installer, shortcuts and tray use the new icon.

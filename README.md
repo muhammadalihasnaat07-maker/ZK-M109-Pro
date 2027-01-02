@@ -1,8 +1,8 @@
 ![ZK-M109 Pro for Windows — top and thumb-side views of the wired mouse with G2, G3 and G4 marked](docs/media/cover.png)
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/muhammadalihasnaat07-maker/ZK-M109-Pro/10b9cd7660203cfd136b0a0d761aeea98a381cdb/ZK-M109%20Pro.exe"><strong>↓ Download for Windows x64</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/muhammadalihasnaat07-maker/ZK-M109-Pro/releases/tag/v0.9.18">v0.9.18 release notes</a> &nbsp; · &nbsp;
+  <a href="https://raw.githubusercontent.com/muhammadalihasnaat07-maker/ZK-M109-Pro/0e6346bd54c5ab694226e1adb35d2022640f157b/ZK-M109%20Pro.exe"><strong>↓ Download for Windows x64</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/muhammadalihasnaat07-maker/ZK-M109-Pro/releases/tag/v0.9.19">v0.9.19 release notes</a> &nbsp; · &nbsp;
   <a href="USER_GUIDE.md">User guide</a>
 </p>
 
@@ -26,7 +26,7 @@ In **Media**, hold G3 or G4 to keep adjusting volume. Double-tap G3 for the next
 
 ## Get started
 
-1. Exit any previous version from the system tray. Run **ZK-M109 Pro.exe**. The installer is unsigned. You can verify its SHA-256 checksum on the [release page](https://github.com/muhammadalihasnaat07-maker/ZK-M109-Pro/releases/tag/v0.9.18).
+1. Exit any previous version from the system tray. Run **ZK-M109 Pro.exe**. The installer is unsigned. You can verify its SHA-256 checksum on the [release page](https://github.com/muhammadalihasnaat07-maker/ZK-M109-Pro/releases/tag/v0.9.19).
 2. Connect your mouse and check **Diagnostics → Set up G2–G4**. Select an empty **Original** as your fallback to keep normal input in unrecognized apps.
 3. Open **Profiles**, check **Wheel click switches profiles** and select **Start auto switch**. Test in another window.
 4. **Click the wheel once** for the next profile or **twice within 320 ms** for the previous one. A banner shows your selection. New profiles join the cycle when you save them.
