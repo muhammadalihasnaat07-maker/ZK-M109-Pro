@@ -27,12 +27,22 @@ In **Media**, hold G3 or G4 to keep adjusting volume. Double-tap G3 for the next
 ## Get started
 
 1. Exit any previous version from the system tray. Run **ZK-M109 Pro.exe**. The installer is unsigned. You can verify its SHA-256 checksum on the [release page](https://github.com/muhammadalihasnaat07-maker/ZK-M109-Pro/releases/tag/v0.9.18).
-2. Connect your mouse and check **Diagnostics → Set up G2–G4**. Select **Original** as your fallback to keep normal input in unrecognized apps.
+2. Connect your mouse and check **Diagnostics → Set up G2–G4**. Select an empty **Original** as your fallback to keep normal input in unrecognized apps.
 3. Open **Profiles**, check **Wheel click switches profiles** and select **Start auto switch**. Test in another window.
 4. **Click the wheel once** for the next profile or **twice within 320 ms** for the previous one. A banner shows your selection. New profiles join the cycle when you save them.
 
 > [!IMPORTANT]
 > Wheel switching replaces middle-click on all mice while active. Scrolling still works. G2–G4 share signals with physical number pad keys 1–3, so those keys can also be remapped. Press **Ctrl+Alt+K** by default or choose **Stop all** to stop remapping.
+
+## Edit press actions
+
+Open **Profiles → Edit Media**, **Edit Documents** or **Edit Gaming**. For any other profile, select it in the list and click **Edit selected**. Assign single, double, triple and long presses independently for G2, G3 and G4. Select a preset or type a shortcut such as Ctrl+Shift+S. Save the profile. Start auto switch if it is off, then test outside the app.
+
+In Auto switch, hold for 400 ms. Volume up and down repeat every 120 ms until release. Other long actions fire once. Tap again within 450 ms in Media or 300 ms in other profiles. Assigning a triple press delays a double press while the app waits for the third tap. Choose Disable to consume a gesture without sending an action. Clear all four fields to pass through the button in Auto switch.
+
+Original starts empty. Reset it in Profiles to clear changes. To stop all output, use Stop all or the emergency shortcut. Existing custom profiles named Media or Documents are preserved with a numbered suffix during upgrade.
+
+![Media press editor](docs/media/presses.png)
 
 ## Customize your mouse
 
@@ -40,7 +50,7 @@ In **Media**, hold G3 or G4 to keep adjusting volume. Double-tap G3 for the next
 
 *The app’s Button Assignment screen with a simulated device connection. Physical mouse testing on Windows is still pending.*
 
-Choose a button on the diagram, select a trigger and action, then click **Apply assignment**. Automatic switching uses supported G2–G4 Single actions in saved profiles. Use regular remapping for macros and advanced triggers.
+Choose a button on the diagram, select a trigger and action, then click **Apply assignment**. Automatic switching uses all four supported G2–G4 press types. Use regular remapping for macros and advanced triggers.
 
 <details>
 <summary><strong>Automatic switching, tray startup and player shortcuts</strong></summary>
@@ -49,7 +59,7 @@ Choose a button on the diagram, select a trigger and action, then click **Apply 
 
 Under Profiles, enable Wheel click switches profiles and start auto switch. Click the wheel once to advance, twice within 320 ms to go back. A short banner shows the profile on the monitor under the pointer. This replaces middle click on all mice outside this app. Normal scrolling is unchanged. Stop all before changing the checkbox.
 
-Recognized windows use Media, Documents or Gaming. Standard text fields and visible Windows carets select Documents where supported. Some custom editors do not expose them. A wheel selection in a recognized window lasts until focus or category changes. In other apps the selected profile becomes the fallback for this session. The cycle includes Media, Documents, Gaming, Original, Productivity and every saved profile. Saving a profile refreshes the cycle while wheel switching is active. Custom profiles use supported G2–G4 Single actions. Advanced triggers and macros require regular remapping. Unsupported buttons retain their native behavior. Background media selection defaults to off on upgrade. Enable it again in Profiles if desired.
+Recognized windows use Media, Documents or Gaming. Standard text fields and visible Windows carets select Documents where supported. Some custom editors do not expose them. A wheel selection in a recognized window lasts until focus or category changes. In other apps the selected profile becomes the fallback for this session. The cycle includes Media, Documents, Gaming, Original, Productivity and every saved profile. Saving a profile refreshes the cycle while wheel switching is active. Saved profiles support all four press actions. Advanced triggers and macros require regular remapping. Unsupported buttons retain their native behavior. Background media selection defaults to off on upgrade. Enable it again in Profiles if desired.
 
 ### Close to tray
 
@@ -57,7 +67,7 @@ Click X or use Close window on the taskbar to hide the main window. Remapping an
 
 ### Gaming and tray startup
 
-In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch uses Single bindings only.
+In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch supports single, double, triple and long presses.
 
 Choose Start with Windows in Settings and save. Signing in launches the app in the notification area. Click the Z icon to open the window, or right-click for Show, Emergency stop and Exit. Windows controls whether the icon appears inside the overflow menu. Manual launches open the window. Enable the separate profile switching option below to apply mappings at sign-in.
 
@@ -92,11 +102,11 @@ If a key produces no distinct keypad signal, cancel calibration and export the D
 
 ### Recovery
 
-**Ctrl+Alt+K** is the default emergency stop. It cancels playback and recording, releases tracked inputs and disarms remapping. Stop all and the tray offer the same recovery. Choose Original to retain normal input. If Windows reserves the shortcut, change it in Settings before enabling. Exit via the tray. Restarting begins disarmed unless you enabled automatic profile switching at startup.
+**Ctrl+Alt+K** is the default emergency stop. It cancels playback and recording, releases tracked inputs and disarms remapping. Stop all and the tray offer the same recovery. Use Stop all to restore normal input. If Windows reserves the shortcut, change it in Settings before enabling. Exit via the tray. Restarting begins disarmed unless you enabled automatic profile switching at startup.
 
 ### Daily use
 
-- Profiles lets you create, activate, search, duplicate, reset or exchange profiles. Original is locked. Settings stores full backups and a manually marked working snapshot.
+- Profiles lets you create, activate, search, duplicate, reset or exchange profiles. Original allows G2–G4 edits. Settings stores full backups and a manually marked working snapshot.
 - Macro Studio lets you record, edit, reorder and replay local input sequences. Name the macro, press Record, confirm, perform the steps, finish and review before saving. Never enter secrets while recording. Use only trusted macros and backups.
 - Performance reads and applies global Windows settings. Diagnostics shows button transitions, accessible vendor input, click tests and observed event frequency. Hardware DPI, lighting, onboard profiles and rate programming remain unverified and disabled.
 - No kernel driver, AutoHotkey, packet capture software, online account or administrator session is required for normal use. Windows may block input to elevated or protected apps.

@@ -61,7 +61,7 @@ class Window(QMainWindow, Runtime):
             self.stopkey,
             self.modeinfo,
             self.togglebtn,
-            label("v0.9.18   /   Windows x64", "muted"),
+            label("v0.9.19   /   Windows x64", "muted"),
             card=True,
         )
         rail.setObjectName("rail")
@@ -156,7 +156,7 @@ class Window(QMainWindow, Runtime):
                 row(
                     self.recent,
                     btn("Diagnostics", lambda: self.go(6)),
-                    btn("Restore Original", lambda: self.activate("Original")),
+                    btn("Stop remapping", self.stop),
                 ),
                 card=True,
             ),
@@ -217,7 +217,7 @@ class Window(QMainWindow, Runtime):
         return box(
             row(box(self.mapmouse, card=True), edit),
             box(
-                "Simple Single actions run immediately. Double waits after release. Hold keeps keys and clicks down until release. Long fires once. Combo needs overlapping presses. Enable remapping, then test in a different app. This window passes inputs through.",
+                "Simple Single actions run immediately. Double and Triple wait for more taps. Hold keeps keys and clicks down until release. Long volume repeats. Other Long actions fire once. Combo needs overlapping presses. Enable remapping, then test in a different app. This window passes inputs through.",
                 row(
                     btn("Undo", self.undo),
                     btn("Redo", lambda: self.undo(True)),
@@ -274,15 +274,15 @@ class Window(QMainWindow, Runtime):
         self.args()
         self.arg.setCurrentText(a[1])
         self.desc.setText(
-            ("Select or duplicate an editable profile. " if c["active"] == "Original" else "")
+            ("Original supports G2–G4 edits. " if c["active"] == "Original" else "")
             + SIGNAL_NAMES.get(
                 c["signals"].get(b), c["signals"].get(b, "No distinct signal confirmed")
             )
             + "  /  "
             + summary(c, b)
         )
-        can_edit = b in c["signals"] and c["active"] != "Original"
-        self.direct_btn.setVisible(b in SIDE_KEYS and t == "Single")
+        can_edit = b in c["signals"] and (c["active"] != "Original" or b in SIDE_KEYS)
+        self.direct_btn.setVisible(b in SIDE_KEYS and t in ("Single", "Double", "Triple", "Long"))
         self.direct_btn.setEnabled(can_edit)
         self.applybtn.setEnabled(can_edit)
         self.apply_on.setEnabled(can_edit)
@@ -337,11 +337,14 @@ class Window(QMainWindow, Runtime):
             and any(m and key in c["signals"] for key, m in p.items())
         )
         self.commit(c, keep_wheel=not direct)
-        if self.cycle:
-            self.statusBar().showMessage("Saved • Wheel switching active", 5000)
+        if self.auto_routes:
+            self.statusBar().showMessage("Saved • Auto switching active", 5000)
             return
         if direct or (
-            was_gkeys == "Direct G-keys" and b in SIDE_KEYS and t == "Single" and k != "Original"
+            was_gkeys == "Direct G-keys"
+            and b in SIDE_KEYS
+            and t in ("Single", "Double", "Triple", "Long")
+            and k != "Original"
         ):
             self.start_direct()
             return
@@ -397,31 +400,50 @@ class Window(QMainWindow, Runtime):
         )
 
     def edit_games(self):
-        from core.automatic import DEFAULT_GAMES
-        from core.direct import direct_plan
+        self.edit_presses("Gaming")
 
+    def edit_presses(self, name):
+        from core.automatic import DEFAULT_GAMES
+        from core.direct import PRESS_TYPES, check_press
+
+        check(name in self.c["profiles"], "Select a profile first.")
         d = QDialog(self)
-        d.setWindowTitle("Edit Gaming")
-        d.resize(570, 545)
+        d.setWindowTitle("Edit " + name)
         layout = QVBoxLayout(d)
-        layout.addWidget(label("Gaming shortcuts", "sub"))
+        layout.addWidget(label(name + "   /   Button actions", "sub"))
         layout.addWidget(
             label(
-                "Choose an action or type a shortcut like Ctrl+R. Gaming takes priority over background music.",
+                "Choose an action or type a shortcut such as Ctrl+Shift+S. Clear all four cells to pass a button through.",
                 "muted",
             )
         )
+        grid = QGridLayout()
+        layout.addLayout(grid)
+        for col, title in enumerate(("1 press", "2 presses", "3 presses", "Long press"), 1):
+            grid.addWidget(label(title, "muted"), 0, col)
         fields = {}
-        actions = ["Original", "Disable", *CLICKS, "Double click", *PRESETS]
-        for b in SIDE_KEYS:
-            kind, value = self.c["profiles"]["Gaming"].get(b, {}).get("Single", ("Original", ""))
-            field = combo(actions + list(KEYS))
-            field.setEditable(True)
-            field.setInsertPolicy(QComboBox.NoInsert)
-            field.setCurrentText(value if kind == "Shortcut" else kind)
-            field.setMinimumWidth(280)
-            fields[b] = field
-            layout.addWidget(row(label(b, "sub"), field))
+        actions = ["Unassigned", "Disable", *CLICKS, "Double click", *PRESETS]
+        for i, b in enumerate(SIDE_KEYS, 1):
+            grid.addWidget(label(b, "sub"), i, 0)
+            for col, t in enumerate(PRESS_TYPES, 1):
+                kind, value = self.c["profiles"][name].get(b, {}).get(t, ("Unassigned", ""))
+                field = combo(actions + list(KEYS))
+                field.setObjectName(b + t)
+                field.setEditable(True)
+                field.setInsertPolicy(QComboBox.NoInsert)
+                field.setMinimumWidth(172)
+                field.setCurrentText(
+                    value if kind == "Shortcut" else kind if kind in actions else "Keep existing"
+                )
+                field.setToolTip(f"{b} • {t} • {kind} {value}")
+                fields[b, t] = field
+                grid.addWidget(field, i, col)
+        layout.addWidget(
+            label(
+                "Auto switch • Hold for 0.4 s. Long volume actions repeat until release. Extra taps delay shorter actions.",
+                "muted",
+            )
+        )
         games = QListWidget()
         games.setSelectionMode(QAbstractItemView.ExtendedSelection)
         games.setSortingEnabled(True)
@@ -444,46 +466,58 @@ class Window(QMainWindow, Runtime):
             games.clear()
             games.addItems(sorted(DEFAULT_GAMES))
 
-        layout.addWidget(
-            label(
-                "Match the game executable, including its .exe ending. Files are never launched.",
-                "muted",
+        if name == "Gaming":
+            layout.addWidget(
+                label("Match games by executable name. Files are never launched.", "muted")
             )
-        )
-        layout.addWidget(games)
-        layout.addWidget(
-            row(btn("Add game", add), btn("Remove selected", remove), btn("Default list", reset))
-        )
+            games.setMaximumHeight(105)
+            layout.addWidget(games)
+            layout.addWidget(
+                row(
+                    btn("Add game", add), btn("Remove selected", remove), btn("Default list", reset)
+                )
+            )
         warning = label("", "muted")
         layout.addWidget(warning)
 
         def save():
             c = deepcopy(self.c)
-            profile = c["profiles"]["Gaming"]
+            profile = c["profiles"][name]
             try:
-                for b, field in fields.items():
+                for (b, t), field in fields.items():
                     value = field.currentText().strip()
-                    if value == "Original":
-                        profile.get(b, {}).pop("Single", None)
-                    else:
-                        profile.setdefault(b, {})["Single"] = (
-                            [value, ""] if value in actions else ["Shortcut", value]
-                        )
+                    if value == "Keep existing":
+                        continue
+                    if value in ("", "Unassigned"):
+                        profile.get(b, {}).pop(t, None)
+                        if not profile.get(b):
+                            profile.pop(b, None)
+                        continue
+                    pair = [value, ""] if value in actions else ["Shortcut", value]
+                    check_press(c, b, *pair)
+                    profile.setdefault(b, {})[t] = pair
                 validate(c)
-                direct_plan(dict(c, active="Gaming"), allow_empty=True)
             except ValueError as exc:
                 warning.setText(str(exc))
                 return
-            resume = bool(self.auto_routes)
-            self.commit(c)
-            self.games = frozenset(games.item(i).text() for i in range(games.count()))
-            self.save_auto_boot()
-            self.update_game_label()
+            if name == "Gaming":
+                self.games = frozenset(games.item(i).text() for i in range(games.count()))
+                self.save_auto_boot()
+            self.commit(c, keep_wheel=True)
+            d.hide()
             d.accept()
-            if resume:
-                self.start_direct(automatic=True, from_boot=self.auto_boot.isChecked())
+            self.statusBar().showMessage(
+                "Saved • "
+                + name
+                + (
+                    " • Auto switch on"
+                    if self.auto_routes
+                    else " • Start auto switch to use these actions"
+                ),
+                6000,
+            )
 
-        layout.addWidget(row(None, btn("Cancel", d.reject), btn("Save Gaming", save, True)))
+        layout.addWidget(row(None, btn("Cancel", d.reject), btn("Save " + name, save, True)))
         d.exec()
 
     def profiles(self):
@@ -526,11 +560,13 @@ class Window(QMainWindow, Runtime):
         return box(
             box(
                 row(label("Auto switch • G2 / G3 / G4", "sub"), None, self.auto_start),
-                "Double tap    •    G3 next track    /    G4 previous track    •    Under 0.45 s between taps",
-                "Media taps    •    Play/pause     /     Volume up     /     Volume down",
-                "Hold 0.4 s    •    G3 raises volume    /    G4 lowers volume    •    Release to stop",
-                "Documents    •    Copy (double press to paste)    /    Redo    /    Undo",
-                row(self.game_summary, btn("Edit Gaming", self.edit_games)),
+                "Customize G2, G3 and G4 for one, two or three presses and a long press.",
+                row(
+                    btn("Edit Media", lambda: self.edit_presses("Media"), True),
+                    btn("Edit Documents", lambda: self.edit_presses("Documents"), True),
+                    btn("Edit Gaming", self.edit_games),
+                ),
+                self.game_summary,
                 self.wheel_switch,
                 self.auto_boot,
                 self.background_media,
@@ -538,7 +574,16 @@ class Window(QMainWindow, Runtime):
                 card=True,
             ),
             box(
-                row(self.search, btn("New profile", lambda: self.manage("profiles", "New"), True)),
+                row(
+                    self.search,
+                    btn(
+                        "Edit selected",
+                        lambda: self.edit_presses(
+                            self.names.currentItem().text() if self.names.currentItem() else ""
+                        ),
+                    ),
+                    btn("New profile", lambda: self.manage("profiles", "New"), True),
+                ),
                 self.names,
                 *[
                     row(
@@ -563,7 +608,7 @@ class Window(QMainWindow, Runtime):
                         ["Import", "Export", "Reset all profiles"],
                     ]
                 ],
-                "Original is locked for recovery. Duplicate it to start with an empty profile. Settings includes full backups.",
+                "Edit selected opens all four press actions. Reset Original to return to unassigned buttons.",
                 card=True,
             ),
             box(
@@ -852,7 +897,7 @@ class Window(QMainWindow, Runtime):
 
     def enable_from_ui(self):
         if not self.enabled:
-            if self.c["active"] == "Original":
+            if self.c["active"] == "Original" and not any(self.c["profiles"]["Original"].values()):
                 QMessageBox.information(
                     self,
                     "Choose a profile",
@@ -929,10 +974,10 @@ class Window(QMainWindow, Runtime):
         self.logs.setReadOnly(True)
         return box(
             box(
-                label("ZK-M109 Pro   /   0.9.18", "sub"),
+                label("ZK-M109 Pro   /   0.9.19", "sub"),
                 "1. Connect the mouse and select it in the sidebar. In Diagnostics, check each press and release. Use Set up G2–G4 to learn the three side keys.",
                 "2. Select Productivity, Gaming or a custom profile. Click a hotspot, choose an action and apply. Use shortcuts like Ctrl+Shift+S, F5 or Pad2.",
-                "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Return to Original to recover.",
+                "3. For global suppression, select Shared Input in Settings. Enable remapping and test outside this window. Use Stop all to recover.",
                 "4. In Macro Studio, enter a name, record or add steps, then save. Use Repeat with a count and End repeat. Movement uses absolute desktop pixels.",
                 label("Troubleshooting", "sub"),
                 "Missing inputs? Check the USB port, Num Lock and collection list. Windows may isolate interfaces. Avoid elevated targets. If a shortcut fails, reassign it in Settings. Emergency stop disables hooks and playback. Exit from the tray to release the app.",
@@ -957,7 +1002,7 @@ class Window(QMainWindow, Runtime):
 
     def commit(self, c, *, keep_wheel=False):
         resume = bool(
-            keep_wheel and self.cycle and self.enabled and self.c["hotkeys"] == c["hotkeys"]
+            keep_wheel and self.auto_routes and self.enabled and self.c["hotkeys"] == c["hotkeys"]
         )
         self.stop()
         validate(c)
@@ -1045,7 +1090,7 @@ class Window(QMainWindow, Runtime):
         QVBoxLayout(d).addWidget(
             box(
                 label("Choose a starting profile", "title"),
-                "Original keeps every signal unchanged. Productivity adds editing shortcuts. Gaming uses Q, E and R. Remapping starts off.",
+                "Original starts empty. Productivity adds editing shortcuts. Gaming uses Q, E and R. Remapping starts off.",
                 w,
                 btn("Continue", d.accept, True),
                 card=True,

@@ -523,13 +523,13 @@ class DirectKeys:
     def run(self):
         hook = None
         mouse_hook = None
-        from .direct import MediaVolume, DocumentG2
+        from collections import deque
 
-        doc = DocumentG2()
-        doc_timer = None
-        volume = MediaVolume()
+        inputs = deque()
+        context = None
+        engine = None
         timer = None
-        dispatch, release = 0x8001, 0x8002
+        dispatch = 0x8001
         U.SetTimer.restype = C.c_size_t
 
         def effective_group():
@@ -591,37 +591,31 @@ class DirectKeys:
                     perform("Shortcut", shortcut, output)
                     report(shortcut + " sent")
                 return
-            _, playback = self.auto
+            playback = self.auto[1] if self.auto else None
             if not playback or not playback.request_skip(action == "Next track", finish):
                 finish(False)
 
-        def send_media(actions):
-            for key, action in actions:
-                if self.done.is_set():
-                    break
-                if action in ("Next track", "Previous track"):
-                    send_track(key, action)
-                    continue
-                perform(action, "", output)
-                self.events.put((key, f"Media • G{key-77} • sent {action}"))
+        def emit(button, action):
+            group, hwnd = context
+            if self.done.is_set() or hwnd != U.GetForegroundWindow() or app_foreground():
+                return
+            scan = 79 + SIDE_KEYS.index(button)
+            kind, value = action
+            if kind in ("Next track", "Previous track"):
+                send_track(scan, kind)
+                return
+            if kind != "Disable":
+                perform(kind, value, output)
+            result = (
+                "blocked"
+                if kind == "Disable"
+                else "sent " + (value if kind == "Shortcut" else kind)
+            )
+            self.events.put((scan, f"{group} • SC {scan:03X} intercepted • {button} • {result}"))
 
-        def document_input(group, hwnd, scan=None):
-            nonlocal doc_timer
-            action = doc.step(hwnd, group == "Documents", now(), scan)
-            if doc.window and not doc_timer:
-                doc_timer = U.SetTimer(None, 0, 30, None)
-                if not doc_timer:
-                    raise C.WinError()
-            elif not doc.window and doc_timer:
-                U.KillTimer(None, C.c_size_t(doc_timer))
-                doc_timer = None
-            if action and not self.done.is_set() and hwnd == U.GetForegroundWindow():
-                perform(action, "", output)
-                self.events.put((79, f"Documents • G2 • sent {action}"))
-
-        def post(scan):
-            hwnd = U.GetForegroundWindow() if self.auto else 0
-            if not U.PostThreadMessageW(self.tid, dispatch, scan, P(hwnd) if hwnd else 0):
+        def post(scan, down=True):
+            inputs.append((scan, down, U.GetForegroundWindow(), now()))
+            if not U.PostThreadMessageW(self.tid, dispatch, scan, 0):
                 raise OSError("Unable to queue action")
             return True
 
@@ -631,9 +625,8 @@ class DirectKeys:
                 if code == 0 and not self.done.is_set():
                     vk, scan, flags = struct.unpack("<III", C.string_at(addr, 12))
                     if self.filter.handle(scan, vk, flags, app_foreground, post):
-                        if self.auto and scan in (80, 81) and flags & 128:
-                            if not U.PostThreadMessageW(self.tid, release, scan, 0):
-                                raise OSError("Unable to queue button release")
+                        if flags & 128:
+                            post(scan, False)
                         return 1
             except Exception:
                 self.done.set()
@@ -661,74 +654,47 @@ class DirectKeys:
                     break
                 if self.done.is_set():
                     break
-                if msg.message == 0x113 and doc_timer and msg.wParam == doc_timer:
-                    _, playback = self.auto
-                    document_input(
-                        effective_group(),
-                        U.GetForegroundWindow(),
-                    )
+                if msg.message != dispatch and not (
+                    timer and msg.message == 0x113 and msg.wParam == timer
+                ):
                     continue
-                if msg.message in (release, 0x113):
-                    scan = volume.scan
-                    released = msg.message == release
-                    if (
-                        scan is None
-                        or (released and msg.wParam != scan)
-                        or (not released and msg.wParam != timer)
-                    ):
-                        continue
-                    if not released and volume.down and scan not in self.filter.held:
-                        continue
-                    _, playback = self.auto
-                    media = effective_group() == "Media"
-                    actions = volume.update(now(), U.GetForegroundWindow(), media, released)
-                    if volume.scan is None:
-                        U.KillTimer(None, C.c_size_t(timer))
-                        timer = None
-                    if released or not volume.down or scan in self.filter.held:
-                        send_media(actions)
-                    continue
-                if msg.message != dispatch:
-                    continue
-                scan = msg.wParam
-                auto = self.auto
-                prefix = ""
-                if auto:
-                    routes, playback = auto
-                    group = effective_group()
+                hwnd = U.GetForegroundWindow()
+                group = effective_group() if self.auto else "Direct"
+                current = (group, hwnd)
+                if context != current or app_foreground() or not group:
+                    engine = None
+                    context = current
+                if msg.message == dispatch:
+                    scan, down, target, t = inputs.popleft()
+                    plan = self.auto[0].get(group) if self.auto else self.filter.plan
                     if (
                         not group
-                        or msg.lParam != U.GetForegroundWindow()
-                        or scan not in routes[group]
+                        or target != hwnd
+                        or app_foreground()
+                        or not plan
+                        or scan not in plan
                     ):
                         self.events.put((scan, "Focus changed • Press again."))
-                        continue
-                    document_input(group, msg.lParam, scan)
-                    if group == "Documents" and scan == 79:
-                        continue
-                    b, k, v = routes[group][scan]
-                    prefix = group + " • "
-                    if group == "Media" and scan in (80, 81):
-                        send_media(volume.press(scan, msg.lParam, now()))
-                        if not timer:
-                            timer = U.SetTimer(None, 0, 40, None)
-                            if not timer:
-                                raise C.WinError()
-                        continue
-                else:
-                    b, k, v = self.filter.plan[scan]
-                if app_foreground():
-                    self.events.put((scan, f"{b} skipped • Focus moved to this window."))
-                    continue
-                if k != "Disable":
-                    perform(k, v, output)
-                result = "blocked" if k == "Disable" else "sent " + (v if k == "Shortcut" else k)
-                self.events.put((scan, f"{prefix}SC {scan:03X} intercepted • {b} • {result}"))
+                    elif down or engine:
+                        if engine is None:
+                            times = dict(TIMES)
+                            times["Double interval"] = 450 if group == "Media" else 300
+                            times["Long threshold"] = 400
+                            engine = Gestures(plan.bindings, times, emit, lambda button: None)
+                        engine.event(plan[scan][0], down, t)
+                elif engine and not inputs:
+                    engine.tick(now())
+                busy = engine and (engine.down or engine.pending)
+                if busy and not timer:
+                    timer = U.SetTimer(None, 0, 25, None)
+                    if not timer:
+                        raise C.WinError()
+                elif not busy and timer:
+                    U.KillTimer(None, C.c_size_t(timer))
+                    timer = None
         except Exception as e:
             self.error = f"Direct G-keys stopped • {e}"
         finally:
-            if doc_timer:
-                U.KillTimer(None, C.c_size_t(doc_timer))
             if timer:
                 U.KillTimer(None, C.c_size_t(timer))
             if mouse_hook:

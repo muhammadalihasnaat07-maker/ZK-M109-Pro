@@ -13,7 +13,7 @@ SIGNALS = MOUSE + ["Pad1", "Pad2", "Pad3", "Pad4"]
 SIGNAL_NAMES["Tab"] = "Tab (SC 00F)"
 G3_INPUTS = (*SIGNALS[7:], "Tab")
 SIDE_KEYS = ["G2", "G3", "G4"]
-TRIGGERS = ["Single", "Double", "Long", "Hold", "Repeat", "Release", "Combo"]
+TRIGGERS = ["Single", "Double", "Triple", "Long", "Hold", "Repeat", "Release", "Combo"]
 KEYS = {chr(i): i for i in [*range(65, 91), *range(48, 58)]}
 KEYS.update({f"F{i}": 111 + i for i in range(1, 25)})
 KEYS.update({f"Pad{i}": 96 + i for i in range(10)})
@@ -117,7 +117,7 @@ OPS = [
     "Repeat",
     "End repeat",
 ]
-BUILTINS = ["Original", "Productivity", "Gaming"]
+BUILTINS = ["Original", "Productivity", "Gaming", "Media", "Documents"]
 TIMES = {
     "Double interval": 280,
     "Long threshold": 500,
@@ -137,8 +137,26 @@ def defaults():
             b: {"Single": [a, ""] if a in ACTIONS else ["Shortcut", a]}
             for b, a in zip([*SIDE_KEYS, *MOUSE[3:5]], actions)
         }
+    profiles["Media"] = {
+        "G2": {"Single": ["Play/pause", ""]},
+        "G3": {
+            "Single": ["Volume up", ""],
+            "Double": ["Next track", ""],
+            "Long": ["Volume up", ""],
+        },
+        "G4": {
+            "Single": ["Volume down", ""],
+            "Double": ["Previous track", ""],
+            "Long": ["Volume down", ""],
+        },
+    }
+    profiles["Documents"] = {
+        "G2": {"Single": ["Copy", ""], "Double": ["Paste", ""]},
+        "G3": {"Single": ["Redo", ""]},
+        "G4": {"Single": ["Undo", ""]},
+    }
     return dict(
-        version=2,
+        version=3,
         profiles=profiles,
         active="Original",
         macros={},
@@ -360,9 +378,19 @@ def side_layout(c, signals):
 
 
 def validate(c):
-    check(type(c) == dict and c.keys() == defaults().keys() and c["version"] in (1, 2))
+    check(type(c) == dict and c.keys() == defaults().keys() and c["version"] in (1, 2, 3))
     if c["version"] == 1:
         c = upgrade(c)
+    if c["version"] == 2:
+        c = deepcopy(c)
+        for name in ("Media", "Documents"):
+            if name in c["profiles"]:
+                suffix = 1
+                while f"{name} (saved {suffix})" in c["profiles"]:
+                    suffix += 1
+                rename(c, "profiles", name, f"{name} (saved {suffix})")
+            c["profiles"][name] = defaults()["profiles"][name]
+        c["version"] = 3
     for key, fn in [
         ("profiles", profile),
         ("macros", macro),
@@ -374,7 +402,7 @@ def validate(c):
             fn(value)
     check(
         set(BUILTINS) <= set(c["profiles"])
-        and c["profiles"]["Original"] == {}
+        and set(c["profiles"]["Original"]) <= set(SIDE_KEYS)
         and c["active"] in c["profiles"]
     )
     for p in c["profiles"].values():
@@ -392,7 +420,7 @@ def validate(c):
                         check(
                             trigger == "Single"
                             and not b.startswith("Scroll")
-                            and not set(bindings) & {"Double", "Long", "Hold", "Repeat"}
+                            and not set(bindings) & {"Double", "Triple", "Long", "Hold", "Repeat"}
                             and not any("Combo " + b in m for m in p.values())
                             and not any(t.startswith("Combo ") for t in bindings),
                             "While held needs an immediate Single trigger",
@@ -462,8 +490,12 @@ class Store:
                 self.path.replace(root / "invalid.json")
 
             else:
-                if saved["version"] == 1:
-                    backup = root / "before-side-key-update.json"
+                if saved["version"] in (1, 2):
+                    backup = root / (
+                        "before-side-key-update.json"
+                        if saved["version"] == 1
+                        else "before-gesture-update.json"
+                    )
                     if not backup.exists():
                         write(backup, saved)
                     write(self.path, self.c)

@@ -359,6 +359,30 @@ class NativeTests(unittest.TestCase):
                     for scan, vk, name in [(80, 40, "Redo"), (81, 34, "Undo")]:
                         tap(scan, vk)
                         self.assertIn(name, worker.events.get(timeout=2)[1])
+                with (
+                    patch.object(self.win, "active_category", return_value="Documents"),
+                    patch.object(self.win, "now", return_value=10) as clock,
+                ):
+                    cfg["profiles"]["Documents"]["G2"]["Triple"] = ["Mute", ""]
+                    worker.auto = (plans(cfg, direct_plan(cfg)), None)
+                    # Change context before starting the replacement plan.
+                    self.u.GetForegroundWindow.return_value = 2
+                    start = len(result)
+                    for t in (10, 120, 240):
+                        clock.return_value = t
+                        tap(79, 35)
+                    self.assertIn("Mute", worker.events.get(timeout=2)[1])
+                    self.assertEqual(
+                        [struct.unpack_from("<H", x, 8)[0] for x in result[start:]], [173, 173]
+                    )
+                    armed.clear()
+                    tap(79, 35)
+                    self.assertTrue(armed.wait(1))
+                    self.u.GetForegroundWindow.return_value = 3
+                    clock.return_value = 800
+                    events.put((0x113, 123, 0))
+                    tap(80, 40)
+                    self.assertIn("Redo", worker.events.get(timeout=2)[1])
             finally:
                 worker.close()
             self.assertFalse(worker.thread.is_alive())

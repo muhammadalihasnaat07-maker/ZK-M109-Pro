@@ -38,62 +38,109 @@ class Automatic(unittest.TestCase):
         self.assertFalse(f.handle(80, 40, 0, None, None))
 
 
-class VolumeTests(unittest.TestCase):
-    def setUp(self):
-        from core.direct import MediaVolume
+class PressTests(unittest.TestCase):
+    def setup_profile(self, name="Media", cfg=None):
+        from core.engine import Gestures
+        from core.model import TIMES
+        from core.direct import direct_plan
 
-        self.v = MediaVolume()
+        c = cfg or defaults()
+        plan = direct_plan(dict(c, active=name))
+        self.calls = []
+        times = dict(TIMES)
+        times["Double interval"] = 450 if name == "Media" else 300
+        times["Long threshold"] = 400
+        self.g = Gestures(
+            plan.bindings, times, lambda b, a: self.calls.append((b, a[0])), lambda b: None
+        )
 
-    def tap(self, scan, t):
-        return self.v.press(scan, 1, t) + self.v.update(t + 60, 1, True, True)
+    def tap(self, b, t):
+        self.g.event(b, True, t)
+        self.g.event(b, False, t + 60)
 
-    def test_taps_and_holds(self):
-        v = self.v
-        for scan, action in [(80, "Volume up"), (81, "Volume down")]:
-            out = [(scan, action)]
-            self.assertEqual(self.tap(scan, 0), [])
-            self.assertEqual(v.update(509, 1, True), [])
-            self.assertEqual(v.update(510, 1, True), out)
-            v.press(scan, 1, 500)
-            self.assertEqual(v.update(900, 1, True), out)
-            self.assertEqual(v.update(1019, 1, True), [])
-            self.assertEqual(v.update(1020, 1, True), out)
-            self.assertEqual(v.update(1050, 1, True, True), [])
-            self.assertEqual(v.update(1400, 1, True), [])
+    def test_volume_until_release(self):
+        for b, action in [("G3", "Volume up"), ("G4", "Volume down")]:
+            self.setup_profile()
+            self.tap(b, 0)
+            self.g.tick(509)
+            self.assertEqual(self.calls, [])
+            self.g.tick(510)
+            self.g.event(b, True, 600)
+            for t in [1000, 1119, 1120]:
+                self.g.tick(t)
+            self.g.event(b, False, 1150)
+            self.g.tick(1500)
+            self.assertEqual(self.calls, [(b, action)] * 3)
 
-    def test_volume_cancel(self):
-        for hwnd, media in [(2, True), (1, False)]:
-            self.tap(80, 0)
-            self.assertEqual(self.v.update(400, hwnd, media), [])
-            self.assertIsNone(self.v.scan)
-
-    def test_doubles(self):
-        for scan, action in [(80, "Next track"), (81, "Previous track")]:
-            self.assertEqual(self.tap(scan, 0) + self.tap(scan, 200), [(scan, action)])
-            self.assertEqual(self.v.update(1000, 1, True), [])
+    def test_double_defaults(self):
+        for name, b, action in [
+            ("Media", "G3", "Next track"),
+            ("Media", "G4", "Previous track"),
+            ("Documents", "G2", "Paste"),
+        ]:
+            self.setup_profile(name)
+            self.tap(b, 0)
+            self.tap(b, 200)
+            self.g.tick(1200)
+            self.assertEqual(self.calls, [(b, action)])
 
     def test_mixed_and_slow(self):
-        self.assertEqual(self.tap(80, 0), [])
-        self.assertEqual(self.tap(81, 300), [(80, "Volume up")])
-        self.assertEqual(self.v.update(810, 1, True), [(81, "Volume down")])
-        self.assertEqual(self.tap(80, 700) + self.tap(80, 1250), [(80, "Volume up")])
+        self.setup_profile()
+        self.tap("G3", 0)
+        self.tap("G4", 300)
+        self.tap("G3", 1000)
+        self.g.tick(1600)
+        self.assertEqual(
+            self.calls, [("G3", "Volume up"), ("G4", "Volume down"), ("G3", "Volume up")]
+        )
 
+    def test_four_distinct_gestures_every_profile(self):
+        c = defaults()
+        c["profiles"]["New"] = {}
+        for name, p in c["profiles"].items():
+            for b in ("G2", "G3", "G4"):
+                p[b] = {
+                    "Single": ["Cut", ""],
+                    "Double": ["Undo", ""],
+                    "Triple": ["Copy", ""],
+                    "Long": ["Save", ""],
+                }
+                for n, action in enumerate(["Cut", "Undo", "Copy", "Save"], 1):
+                    self.setup_profile(name, c)
+                    if n < 4:
+                        for i in range(n):
+                            self.tap(b, i * 175)
+                    else:
+                        self.g.event(b, True, 0)
+                        self.g.tick(500)
+                        self.g.event(b, False, 1200)
+                    self.g.tick(2000)
+                    self.assertEqual(self.calls, [(b, action)], (name, b, n))
 
-class DocumentTests(unittest.TestCase):
-    def test_single_double_and_cancel(self):
-        from core.direct import DocumentG2
+    def test_triple_only(self):
+        c = defaults()
+        c["profiles"]["Original"]["G2"] = {"Triple": ["Mute", ""]}
+        self.setup_profile("Original", c)
+        self.tap("G2", 0)
+        self.g.tick(500)
+        self.assertFalse(self.calls)
+        for t in (600, 800, 1000):
+            self.tap("G2", t)
+        self.assertEqual(self.calls, [("G2", "Mute")])
 
-        d = DocumentG2()
-        self.assertIsNone(d.step(1, True, 0, 79))
-        self.assertIsNone(d.step(1, True, 299))
-        self.assertEqual(d.step(1, True, 300), "Copy")
-        self.assertIsNone(d.step(1, True, 500, 79))
-        self.assertEqual(d.step(1, True, 700, 79), "Paste")
-        self.assertIsNone(d.step(1, True, 1000))
-        d.step(1, True, 1200, 79)
-        self.assertIsNone(d.step(2, True, 1600))
-        d.step(2, True, 1800, 79)
-        self.assertIsNone(d.step(2, False, 2200))
+    def test_migrate_saved_names(self):
+        from core.model import validate
+
+        c = defaults()
+        c["version"] = 2
+        c["profiles"].pop("Documents")
+        c["profiles"]["Media"] = {"G3": {"Single": ["Mute", ""]}}
+        c["active"] = "Media"
+        upgraded = validate(c)
+        self.assertEqual(upgraded["active"], "Media (saved 1)")
+        self.assertEqual(upgraded["profiles"]["Media (saved 1)"], c["profiles"]["Media"])
+        self.assertEqual(upgraded["profiles"]["Documents"], defaults()["profiles"]["Documents"])
+        self.assertEqual(validate(upgraded), upgraded)
 
 
 class PlayerRoutes(unittest.IsolatedAsyncioTestCase):
@@ -168,7 +215,7 @@ class WheelTests(unittest.TestCase):
         c["active"] = "Studio"
         routes = plans(c, wheel_plan(c, "Studio")[0], wheel=True)
         cycle = ProfileCycle(c, routes)
-        self.assertEqual(len(cycle.names), len(c["profiles"]) + 2)
+        self.assertEqual(len(cycle.names), len(c["profiles"]))
         self.assertEqual(routes["Base"], {79: ("G2", "Shortcut", "F7")})
         self.assertIn("Base", cycle.limited)
         for step in (1, -1):

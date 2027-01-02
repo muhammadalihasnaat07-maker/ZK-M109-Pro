@@ -720,3 +720,33 @@ class Interface(unittest.TestCase):
             self.assertEqual(w.cycle.update("Base", 15, -1), "Base")
             self.assertEqual(ask.call_count, 1)
             w.stop()
+
+    def test_press_grid_roundtrip(self):
+        w = self.w
+        for name in list(w.c["profiles"]):
+
+            def save():
+                d = QApplication.activeModalWidget()
+                QTimer.singleShot(500, d, d.reject)
+                for b in SIDE_KEYS:
+                    for t, a in zip(
+                        ("Single", "Double", "Triple", "Long"), ("Cut", "Copy", "Ctrl+F", "Mute")
+                    ):
+                        d.findChild(QComboBox, b + t).setCurrentText(a)
+                next(
+                    btn for btn in d.findChildren(QPushButton) if btn.text() == "Save " + name
+                ).click()
+
+            QTimer.singleShot(20, save)
+            w.edit_presses(name)
+            saved = Store(w.store.path.parent).c["profiles"][name]
+            for b in SIDE_KEYS:
+                self.assertEqual(
+                    saved[b],
+                    {
+                        "Single": ["Cut", ""],
+                        "Double": ["Copy", ""],
+                        "Triple": ["Shortcut", "Ctrl+F"],
+                        "Long": ["Mute", ""],
+                    },
+                )

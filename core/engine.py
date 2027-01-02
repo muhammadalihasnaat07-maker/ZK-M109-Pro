@@ -52,10 +52,11 @@ class Gestures:
             m = s["m"]
             self.release(b)
             if not s["used"]:
-                if "Double" in m:
-                    self.pending[b] = (t + self.t["Double interval"], m)
-                elif "Single" in m:
-                    self.fire(b, m["Single"])
+                count = s.get("count", 0) + 1
+                if count < 3 and ("Triple" in m or (count == 1 and "Double" in m)):
+                    self.pending[b] = (t + self.t["Double interval"], m, count)
+                else:
+                    self.taps(b, m, count)
             if "Release" in m and not s["combo"]:
                 self.fire(b, m["Release"])
             return True
@@ -83,23 +84,28 @@ class Gestures:
                 self.pending.pop(b, None)
                 self.fire(b, a)
                 return True
-        if b in self.pending and "Double" in m:
-            del self.pending[b]
-            s["used"] = True
-            self.fire(b, m["Double"])
-        elif not pairs and not set(m) & {"Double", "Long", "Hold", "Repeat"}:
+        if b in self.pending:
+            s["count"] = self.pending.pop(b)[2]
+        elif not pairs and not set(m) & {"Double", "Triple", "Long", "Hold", "Repeat"}:
             s["used"] = True
             if "Single" in m:
                 self.fire(b, m["Single"])
         self.tick(t)
         return True
 
+    def taps(self, b, m, count):
+        key = ("Single", "Double", "Triple")[count - 1]
+        if key in m:
+            self.fire(b, m[key])
+        elif count == 2 and "Single" in m:
+            self.fire(b, m["Single"])
+            self.fire(b, m["Single"])
+
     def tick(self, t):
-        for b, (deadline, m) in list(self.pending.items()):
+        for b, (deadline, m, count) in list(self.pending.items()):
             if t >= deadline:
                 del self.pending[b]
-                if "Single" in m:
-                    self.fire(b, m["Single"])
+                self.taps(b, m, count)
         for b, s in list(self.down.items()):
             m = s["m"]
             elapsed = t - s["start"]
@@ -114,6 +120,11 @@ class Gestures:
                 for k in ["Long", "Hold"]:
                     if k in m:
                         self.fire(b, m[k])
+                if "Long" in m and m["Long"][0] in ("Volume up", "Volume down"):
+                    s["volume_due"] = t + 120
+            if t >= s.get("volume_due", float("inf")):
+                self.fire(b, m["Long"])
+                s["volume_due"] = t + 120
             if "Repeat" in m and t >= s["repeat"] and (not s["used"] or s.get("repeating")):
                 s["used"] = s["repeating"] = True
                 s["repeat"] = t + self.t["Repeat interval"]

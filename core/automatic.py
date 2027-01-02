@@ -1,7 +1,6 @@
-"""Session-only profiles. No application titles or playback metadata are saved."""
+"""Foreground profile switching. No application titles or playback metadata are saved."""
 
-from .direct import SCANS, direct_plan
-from .model import SIDE_KEYS, PRESETS, chord, check
+from .direct import direct_plan
 from threading import Event, Thread
 import time
 
@@ -65,10 +64,6 @@ MEDIA = {
     "kmplayer",
 }
 BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"}
-RULES = {
-    "Documents": ("Copy", "Redo", "Undo"),
-    "Media": ("Play/pause", "Volume up", "Volume down"),
-}
 
 
 def category(exe, title, playing, games=DEFAULT_GAMES):
@@ -119,44 +114,14 @@ def category(exe, title, playing, games=DEFAULT_GAMES):
 
 
 def wheel_plan(config, name):
-    """Keep usable single actions even when a profile needs the full engine."""
-    profile = config["profiles"][name]
-    try:
-        return direct_plan(dict(config, active=name), allow_empty=True), False
-    except ValueError:
-        result = {}
-        for button in SIDE_KEYS:
-            single = profile.get(button, {}).get("Single")
-            if single:
-                isolated = {name: {button: {"Single": single}}}
-                try:
-                    result.update(direct_plan(dict(config, active=name, profiles=isolated)))
-                except ValueError:
-                    continue
-        return result, True
+    plan = direct_plan(dict(config, active=name), allow_empty=True, partial=True)
+    return plan, plan.limited
 
 
 def plans(config, base, *, wheel=False):
-    check(
-        all(set(chord(PRESETS["Paste"])) != set(chord(h)) for h in config["hotkeys"]),
-        "Change the app shortcut that conflicts with Paste first.",
-    )
-    result = {
-        "Base": base,
-        "Gaming": (
-            wheel_plan(config, "Gaming")[0]
-            if wheel
-            else direct_plan(dict(config, active="Gaming"), allow_empty=True)
-        ),
-    }
-    for name, actions in RULES.items():
-        result[name] = {}
-        for scan, b, action in zip(SCANS, SIDE_KEYS, actions):
-            check(
-                all(set(chord(PRESETS[action])) != set(chord(h)) for h in config["hotkeys"]),
-                f"Change the app shortcut that conflicts with {action} first.",
-            )
-            result[name][scan] = (b, action, "")
+    result = {"Base": base}
+    for name in ("Gaming", "Media", "Documents"):
+        result[name] = direct_plan(dict(config, active=name), allow_empty=True, partial=wheel)
     return result
 
 
@@ -277,14 +242,14 @@ class ProfileCycle:
         self.limited = set()
         for name in config["profiles"]:
             key = "Base" if name == config["active"] else "profile/" + name
-            if name == "Gaming":
-                key = "Gaming"
+            if name in ("Gaming", "Media", "Documents"):
+                key = name
                 if name == config["active"]:
                     self.base = key
             routes[key], limited = wheel_plan(config, name)
             if limited:
                 self.limited.add(key)
-            self.names[key] = name if name not in ("Media", "Documents") else name + " (saved)"
+            self.names[key] = name
 
     def resolve(self, group, hwnd):
         if not group:

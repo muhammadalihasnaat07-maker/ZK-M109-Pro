@@ -432,7 +432,7 @@ class Runtime:
             name = self.cycle.names.get(self.auto_group, name)
             fallback = self.cycle.names[self.cycle.base]
             if self.auto_group in self.cycle.limited:
-                name += " (supported singles only)"
+                name += " (some actions unavailable)"
         note = (
             " • Background detection unavailable"
             if self.playback and self.playback.unavailable
@@ -464,18 +464,17 @@ class Runtime:
         )
         routes = plans(self.c, plan, wheel=wheel) if automatic else None
         description = "\n".join(
-            f"{b}   /   SC {scan:03X}   →   {v if k=='Shortcut' else k}"
-            for scan, (b, k, v) in plan.items()
+            b
+            + " • "
+            + " / ".join(t + " " + (v if k == "Shortcut" else k) for t, (k, v) in m.items())
+            for b, m in plan.bindings.items()
         )
         heading = f"Start Direct G-keys for {self.c['active']}?"
         if automatic:
             heading = "Start automatic G2–G4 switching?"
             description = (
                 self.game_summary.text()
-                + "\nDocuments • Copy (double press to paste) / Redo / Undo"
-                + chr(10)
-                + "Media taps • Play/pause / Volume up / Volume down\nHold G3 to raise volume or G4 to lower it.\nDouble tap G3 for next or G4 for previous."
-                + chr(10)
+                + "\nMedia and Documents use your saved press actions. Review them under Profiles.\n"
                 + "Other apps • "
                 + self.c["active"]
                 + chr(10)
@@ -483,7 +482,7 @@ class Runtime:
                 + chr(10)
                 + chr(10)
                 + (
-                    "Wheel clicks on all mice switch profiles. Single goes forward, double goes back. Saved profiles use supported G2–G4 Single actions only.\n"
+                    "Wheel clicks on all mice switch profiles. Single goes forward, double goes back. \n"
                     if self.wheel_switch.isChecked()
                     else ""
                 )
@@ -507,7 +506,7 @@ class Runtime:
             self.cycle = ProfileCycle(self.c, routes)
             if self.cycle.limited:
                 self.log(
-                    "Supported Single actions only in "
+                    "Advanced actions unavailable in "
                     + ", ".join(self.cycle.names[k] for k in self.cycle.limited)
                 )
         self.direct = win.DirectKeys(plan, wheel=True) if wheel else win.DirectKeys(plan)

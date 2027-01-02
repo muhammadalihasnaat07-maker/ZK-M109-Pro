@@ -1,10 +1,18 @@
 # Operating guide
 
+## Edit press actions
+
+Open **Profiles → Edit Media**, **Edit Documents** or **Edit Gaming**. For any other profile, select it in the list and click **Edit selected**. Assign single, double, triple and long presses independently for G2, G3 and G4. Select a preset or type a shortcut such as Ctrl+Shift+S. Save the profile. Start auto switch if it is off, then test outside the app.
+
+In Auto switch, hold for 400 ms. Volume up and down repeat every 120 ms until release. Other long actions fire once. Tap again within 450 ms in Media or 300 ms in other profiles. Assigning a triple press delays a double press while the app waits for the third tap. Choose Disable to consume a gesture without sending an action. Clear all four fields to pass through the button in Auto switch.
+
+Original starts empty. Reset it in Profiles to clear changes. To stop all output, use Stop all or the emergency shortcut. Existing custom profiles named Media or Documents are preserved with a numbered suffix during upgrade.
+
 ## Wheel profile switch
 
 Under Profiles, enable Wheel click switches profiles and start auto switch. Click the wheel once to advance, twice within 320 ms to go back. A short banner shows the profile on the monitor under the pointer. This replaces middle click on all mice outside this app. Normal scrolling is unchanged. Stop all before changing the checkbox.
 
-Recognized windows use Media, Documents or Gaming. Standard text fields and visible Windows carets select Documents where supported. Some custom editors do not expose them. A wheel selection in a recognized window lasts until focus or category changes. In other apps the selected profile becomes the fallback for this session. The cycle includes Media, Documents, Gaming, Original, Productivity and every saved profile. Saving a profile refreshes the cycle while wheel switching is active. Custom profiles use supported G2–G4 Single actions. Advanced triggers and macros require regular remapping. Unsupported buttons retain their native behavior. Background media selection defaults to off on upgrade. Enable it again in Profiles if desired.
+Recognized windows use Media, Documents or Gaming. Standard text fields and visible Windows carets select Documents where supported. Some custom editors do not expose them. A wheel selection in a recognized window lasts until focus or category changes. In other apps the selected profile becomes the fallback for this session. The cycle includes Media, Documents, Gaming, Original, Productivity and every saved profile. Saving a profile refreshes the cycle while wheel switching is active. Saved profiles support all four press actions. Advanced triggers and macros require regular remapping. Unsupported buttons retain their native behavior. Background media selection defaults to off on upgrade. Enable it again in Profiles if desired.
 
 ## Close to tray
 
@@ -12,7 +20,7 @@ Click X or use Close window on the taskbar to hide the main window. Remapping an
 
 ## Gaming and tray startup
 
-In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch uses Single bindings only.
+In Profiles, choose Edit Gaming. Pick actions for G2, G3 and G4 or type shortcuts. Choose Add game and select the actual game executable, then Save Gaming. The list matches executable names regardless of folder. Remove entries if desired. Gaming takes priority over background music. The selected fallback profile remains active outside recognized applications. Use Original as the fallback to leave other apps unchanged. Auto switch supports single, double, triple and long presses.
 
 Choose Start with Windows in Settings and save. Signing in launches the app in the notification area. Click the Z icon to open the window, or right-click for Show, Emergency stop and Exit. Windows controls whether the icon appears inside the overflow menu. Manual launches open the window. Enable the separate profile switching option below to apply mappings at sign-in.
 
@@ -40,7 +48,7 @@ Exit the previous version from its tray icon. Extract into a fresh folder and op
 
 Documents take priority over background playback. Uncheck **Use Media during background playback** before starting to use only foreground detection. Windows media sessions are checked locally. Players must publish playback status for background detection. After a pause you have about six seconds to resume before fallback, unless the media window remains active. Playback controls target Windows' media session. Browser matching uses common title strings including YouTube and Google Docs, so custom or localized titles may be missed or misclassified. Window titles are never saved. The app checks focus about every 200 ms.
 
-Auto switch uses the Direct G-keys layout. Matching physical keypad keys on all keyboards also change. Only Single assignments on G2–G4 run. Other buttons pass through. Use Stop all to exit. Saving changes, changing profiles, disconnecting or exiting stops automatic switching. Start it again in Profiles when needed.
+Auto switch uses the Direct G-keys layout. Matching physical keypad keys on all keyboards also change. All four press actions on G2–G4 are available. Other buttons pass through. Use Stop all to exit. Saving a gesture refreshes automatic switching. Disconnecting or exiting stops it. Start it again in Profiles when needed.
 
 ## Direct G-keys for the confirmed ZK-M109 layout
 
@@ -91,9 +99,9 @@ Close the check and focus a regular non-elevated app to try the actual mapping. 
 
 Use the dashboard list or the labeled diagram. T marks the trigger, D the single DPI cycle, and the star the proposed lighting switch. Amber means no independent mapping. Blue indicates a recognized input path, subject to calibration. Green flashes indicate observed activity. Scroll arrows sit above and below the wheel.
 
-Select a profile other than Original. Set the control, trigger and action. For Shortcut, type Ctrl+Shift+S, F8 or Pad2, or focus the recorder and press a chord. Press Apply assignment. Select Original for a trigger to clear it. Reset button also removes combinations referencing it. Use Open path for local files, folders and executable applications. Website accepts HTTP and HTTPS. Terminal requires Windows Terminal. Snippets are managed under Profiles. Toggle button temporarily mutes or restores a binding until the next engine restart. Toggle remapping can disarm mappings. Use a registered shortcut to re-enable them.
+Select a profile. Set the control, trigger and action. For Shortcut, type Ctrl+Shift+S, F8 or Pad2, or focus the recorder and press a chord. Press Apply assignment. Select Original for a trigger to clear it. Reset button also removes combinations referencing it. Use Open path for local files, folders and executable applications. Website accepts HTTP and HTTPS. Terminal requires Windows Terminal. Snippets are managed under Profiles. Toggle button temporarily mutes or restores a binding until the next engine restart. Toggle remapping can disarm mappings. Use a registered shortcut to re-enable them.
 
-Single is immediate when no competing gesture exists. Double waits up to the selected interval after release before committing a single. Long fires once at the threshold. Hold keeps a shortcut or mouse button down until release and can select a temporary profile. Repeat starts after its delay and then fires at the interval. Release is an independent action. Combo works in either order while both are down within the window. It captures both inputs. Give each a Single mapping if you need a fallback. A button with only a gesture consumes unmatched presses. Combo, long and repeat alternatives may defer Single until release. A second press in a pending double takes priority over a long second press. Timing is in milliseconds and depends on Windows scheduling.
+Single is immediate when no competing gesture exists. Double waits up to the selected interval after release before committing a single. Triple waits for a third tap. Long fires once except for repeating volume actions. Hold keeps a shortcut or mouse button down until release and can select a temporary profile. Repeat starts after its delay and then fires at the interval. Release is an independent action. Combo works in either order while both are down within the window. It captures both inputs. Give each a Single mapping if you need a fallback. A button with only a gesture consumes unmatched presses. Combo, long and repeat alternatives may defer Single until release. A long press cancels pending taps on the same button. Timing is in milliseconds and depends on Windows scheduling.
 
 Remapping applies outside the application in Shared Input. Apply assignment preserves active remapping when bindings remain. Re-enable after calibration and settings changes. Profile activation during remapping keeps it on for another editable profile. Original disarms. The suggested Gaming actions on G2, G3 and G4 are Q, E and R. Productivity uses Copy, Paste and Screenshot. The red trigger can follow Left if it emits the same signal.
 
